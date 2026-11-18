@@ -144,6 +144,7 @@ class JarvisService : Service() {
                     val name = c.getString("name")
                     Logx.add("Tool: $name ${c.optJSONObject("args")}")
                     val r = Tools.run(name, c.optJSONObject("args") ?: JSONObject(), this)
+                    Logx.add("Result: ${r.take(160)}")
                     out.put(JSONObject().put("functionResponse",
                         JSONObject().put("name", name).put("response", JSONObject().put("result", r))))
                 }

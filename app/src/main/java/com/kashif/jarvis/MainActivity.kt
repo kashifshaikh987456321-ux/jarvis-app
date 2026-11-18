@@ -37,7 +37,8 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(
                 Manifest.permission.RECORD_AUDIO, Manifest.permission.READ_CONTACTS,
                 Manifest.permission.CALL_PHONE, Manifest.permission.SEND_SMS,
-                Manifest.permission.POST_NOTIFICATIONS), 1)
+                Manifest.permission.POST_NOTIFICATIONS,
+                Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 1)
         }
         btn("2. Accessibility on karo (Jarvis)") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         btn("3. Display over other apps") {

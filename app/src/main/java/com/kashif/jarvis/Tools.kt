@@ -1,6 +1,13 @@
 package com.kashif.jarvis
 
+import android.content.Context
 import android.content.Intent
+import android.location.Location
+import android.location.LocationManager
+import android.os.Build
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.CountDownLatch
 import android.net.Uri
 import android.provider.AlarmClock
 import android.provider.ContactsContract
@@ -32,12 +39,14 @@ object Tools {
         .put(fn("send_sms", "SMS bhejo.", mapOf("who" to "Contact ka naam ya number", "message" to "Message ka text"), listOf("who", "message")))
         .put(fn("send_whatsapp", "WhatsApp message bhejo (khud Send dabata hai).", mapOf("who" to "Contact ka naam ya number", "message" to "Message ka text"), listOf("who", "message")))
         .put(fn("set_alarm", "Alarm lagao.", mapOf("hour" to "24 ghante ka hour", "minute" to "minute", "label" to "alarm ka naam"), listOf("hour", "minute")))
+        .put(fn("get_weather", "Mausam batao. city khali chhodo to user ki current location ka.", mapOf("city" to "Sheher ka naam (optional)"), emptyList()))
         .put(fn("get_datetime", "Abhi ki tareekh aur samay batao.", emptyMap(), emptyList()))
 
     fun run(name: String, a: JSONObject, s: JarvisService): String {
     return try {
         when (name) {
             "get_datetime" -> SimpleDateFormat("EEEE, d MMMM yyyy, hh:mm a", Locale("en", "IN")).format(Date())
+            "get_weather" -> weather(a.optString("city"), s)
             "open_app" -> openApp(a.optString("app"), s)
             "call_contact" -> {
                 val c = resolve(a.optString("who"), s) ?: return "Contact nahi mila"
@@ -69,6 +78,68 @@ object Tools {
         Logx.add("Tool $name fail: ${e.javaClass.simpleName} ${e.message}")
         "Fail hua: ${e.javaClass.simpleName}"
     }
+    }
+
+    private fun http(u: String): JSONObject {
+        val c = URL(u).openConnection() as HttpURLConnection
+        c.connectTimeout = 10000; c.readTimeout = 15000
+        return JSONObject(c.inputStream.bufferedReader().readText())
+    }
+
+    @Suppress("MissingPermission")
+    private fun location(s: JarvisService): Pair<Double, Double>? {
+        val lm = s.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        var best: Location? = null
+        for (p in lm.getProviders(true)) {
+            val l = try { lm.getLastKnownLocation(p) } catch (e: Exception) { null } ?: continue
+            val cur = best
+            if (cur == null || l.time > cur.time) best = l
+        }
+        if (best == null && Build.VERSION.SDK_INT >= 30) {
+            val latch = CountDownLatch(1)
+            for (p in lm.getProviders(true)) {
+                try {
+                    lm.getCurrentLocation(p, null, s.mainExecutor) { l -> if (l != null) best = l; latch.countDown() }
+                    latch.await(10, TimeUnit.SECONDS)
+                    if (best != null) break
+                } catch (e: Exception) {}
+            }
+        }
+        return best?.let { Pair(it.latitude, it.longitude) }
+    }
+
+    private fun wmo(c: Int) = when (c) {
+        0 -> "saaf aasmaan"; 1, 2 -> "halke baadal"; 3 -> "badal chhaye"; 45, 48 -> "kohra"
+        in 51..57 -> "halki phuhaar"; in 61..67 -> "baarish"; in 71..77 -> "barfbaari"
+        in 80..82 -> "tez baarish ke jhonke"; in 95..99 -> "bijli ke saath toofan"; else -> "mixed"
+    }
+
+    private fun weather(city: String, s: JarvisService): String {
+        var lat: Double; var lon: Double; var place = "aapki location"
+        if (city.isNotBlank()) {
+            val g = http("https://geocoding-api.open-meteo.com/v1/search?count=1&name=${Uri.encode(city)}")
+                .optJSONArray("results")?.optJSONObject(0) ?: return "Wo sheher nahi mila"
+            lat = g.getDouble("latitude"); lon = g.getDouble("longitude"); place = g.optString("name", city)
+        } else {
+            val l = location(s)
+            if (l != null) {
+                lat = l.first; lon = l.second
+            } else {
+                Logx.add("GPS location nahi mili, IP se try kar raha hoon")
+                val ip = http("https://ipwho.is/")
+                if (!ip.optBoolean("success", false)) return "Location nahi mili"
+                lat = ip.getDouble("latitude"); lon = ip.getDouble("longitude")
+                place = ip.optString("city", "aapka sheher")
+            }
+        }
+        val w = http("https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
+            "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m" +
+            "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1")
+        val c = w.getJSONObject("current"); val d = w.getJSONObject("daily")
+        return "$place: abhi ${c.getDouble("temperature_2m")}°C (feels ${c.getDouble("apparent_temperature")}°C), " +
+            "${wmo(c.getInt("weather_code"))}, humidity ${c.getInt("relative_humidity_2m")}%, hawa ${c.getDouble("wind_speed_10m")} km/h. " +
+            "Aaj max ${d.getJSONArray("temperature_2m_max").getDouble(0)}°C, min ${d.getJSONArray("temperature_2m_min").getDouble(0)}°C, " +
+            "baarish ka chance ${d.getJSONArray("precipitation_probability_max").getInt(0)}%"
     }
 
     private fun openApp(app: String, s: JarvisService): String {
