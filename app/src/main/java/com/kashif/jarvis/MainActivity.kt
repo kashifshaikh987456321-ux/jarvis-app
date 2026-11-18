@@ -1,0 +1,62 @@
+package com.kashif.jarvis
+
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.text.InputType
+import android.view.ViewGroup
+import android.widget.*
+
+class MainActivity : Activity() {
+    private val h = Handler(Looper.getMainLooper())
+    private lateinit var logView: TextView
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        val prefs = getSharedPreferences("jarvis", MODE_PRIVATE)
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 48, 32, 32) }
+        fun btn(t: String, f: () -> Unit) = Button(this).apply { text = t; setOnClickListener { f() } }.also { col.addView(it) }
+
+        col.addView(TextView(this).apply { text = "Jarvis v0.1"; textSize = 22f })
+        val key = EditText(this).apply {
+            hint = "Gemini API key yahan paste karo"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setText(prefs.getString("key", ""))
+        }
+        col.addView(key)
+        btn("Key save karo") {
+            prefs.edit().putString("key", key.text.toString().trim()).apply()
+            Toast.makeText(this, "Saved", Toast.LENGTH_SHORT).show()
+        }
+        btn("1. Permissions do") {
+            requestPermissions(arrayOf(
+                Manifest.permission.RECORD_AUDIO, Manifest.permission.READ_CONTACTS,
+                Manifest.permission.CALL_PHONE, Manifest.permission.SEND_SMS,
+                Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
+        btn("2. Accessibility on karo (Jarvis)") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        btn("3. Display over other apps") {
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+        }
+        btn("4. JARVIS START") {
+            prefs.edit().putString("key", key.text.toString().trim()).apply()
+            startForegroundService(Intent(this, JarvisService::class.java))
+        }
+        btn("STOP") { stopService(Intent(this, JarvisService::class.java)) }
+
+        logView = TextView(this).apply { textSize = 12f; setPadding(0, 24, 0, 0) }
+        col.addView(logView)
+        setContentView(ScrollView(this).apply {
+            addView(col, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        })
+        val tick = object : Runnable {
+            override fun run() { logView.text = Logx.dump(); h.postDelayed(this, 1000) }
+        }
+        h.post(tick)
+    }
+}
