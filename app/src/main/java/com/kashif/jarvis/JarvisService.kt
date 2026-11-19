@@ -95,10 +95,13 @@ class JarvisService : Service() {
             speak("Haan, boliye.")
             val prefs = getSharedPreferences("jarvis", MODE_PRIVATE)
             val today = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(java.util.Date())
-            if (prefs.getString("last_brief", "") != today && !(prefs.getString("key", "") ?: "").isBlank()) {
+            val done = prefs.getString("last_brief", "") == today
+            val hasKey = !(prefs.getString("key", "") ?: "").isBlank()
+            Logx.add("Daily briefing: " + if (done) "aaj ho chuki" else if (!hasKey) "key nahi hai" else "ab hogi")
+            if (!done && hasKey) {
                 speak("Ek second, aaj ka update nikalti hoon.")
                 doBriefing()
-                prefs.edit().putString("last_brief", today).apply()
+                if (briefOk) prefs.edit().putString("last_brief", today).apply()
             }
             var silent = 0
             var last = System.currentTimeMillis()
@@ -121,6 +124,8 @@ class JarvisService : Service() {
         }
     }
 
+    @Volatile private var briefOk = false
+
     private fun doBriefing(): String {
         val key = getSharedPreferences("jarvis", MODE_PRIVATE).getString("key", "") ?: ""
         if (key.isBlank()) return "Pehle app mein Gemini key daal do."
@@ -139,6 +144,7 @@ class JarvisService : Service() {
         val out = try { Gemini.simple(key, prompt, false) } catch (e: Exception) { "Briefing nahi bana paayi, ${e.message}" }
         history.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", "Aaj ka briefing do"))))
         history.put(JSONObject().put("role", "model").put("parts", JSONArray().put(JSONObject().put("text", out))))
+        briefOk = out.isNotBlank() && !out.startsWith("Briefing nahi")
         Logx.add("Jarvis: $out")
         speak(out)
         return ""
