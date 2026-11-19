@@ -44,6 +44,7 @@ class MainActivity : Activity() {
         btn("3. Display over other apps") {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
         }
+        btn("3b. Notification access on karo (Jarvis)") { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
         btn("4. JARVIS START") {
             prefs.edit().putString("key", key.text.toString().trim()).apply()
             startForegroundService(Intent(this, JarvisService::class.java))

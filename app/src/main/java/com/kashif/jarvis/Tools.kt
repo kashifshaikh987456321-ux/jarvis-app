@@ -40,6 +40,7 @@ object Tools {
         .put(fn("send_whatsapp", "WhatsApp message bhejo (khud Send dabata hai).", mapOf("who" to "Contact ka naam ya number", "message" to "Message ka text"), listOf("who", "message")))
         .put(fn("set_alarm", "Alarm lagao.", mapOf("hour" to "24 ghante ka hour", "minute" to "minute", "label" to "alarm ka naam"), listOf("hour", "minute")))
         .put(fn("get_weather", "Mausam batao. city khali chhodo to user ki current location ka.", mapOf("city" to "Sheher ka naam (optional)"), emptyList()))
+        .put(fn("read_notifications", "Phone ke haal ke notifications / messages padho.", emptyMap(), emptyList()))
         .put(fn("get_datetime", "Abhi ki tareekh aur samay batao.", emptyMap(), emptyList()))
 
     fun run(name: String, a: JSONObject, s: JarvisService): String {
@@ -47,6 +48,7 @@ object Tools {
         when (name) {
             "get_datetime" -> SimpleDateFormat("EEEE, d MMMM yyyy, hh:mm a", Locale("en", "IN")).format(Date())
             "get_weather" -> weather(a.optString("city"), s)
+            "read_notifications" -> JarvisNotifications.text()
             "open_app" -> openApp(a.optString("app"), s)
             "call_contact" -> {
                 val c = resolve(a.optString("who"), s) ?: return "Contact nahi mila"
@@ -114,7 +116,7 @@ object Tools {
         in 80..82 -> "tez baarish ke jhonke"; in 95..99 -> "bijli ke saath toofan"; else -> "mixed"
     }
 
-    private fun weather(city: String, s: JarvisService): String {
+    fun weather(city: String, s: JarvisService): String {
         var lat: Double; var lon: Double; var place = "aapki location"
         if (city.isNotBlank()) {
             val g = http("https://geocoding-api.open-meteo.com/v1/search?count=1&name=${Uri.encode(city)}")
