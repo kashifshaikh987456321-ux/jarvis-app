@@ -113,6 +113,7 @@ class JarvisService : Service() {
                 if (said == null) { if (++silent >= 2) break else continue }
                 silent = 0; last = System.currentTimeMillis()
                 Logx.add("Suna: $said")
+                if (voiceCommand(said)) { last = System.currentTimeMillis(); continue }
                 if (isExit(said)) { speak("Theek hai, jab zarurat ho bula lena.", true); break }
                 val reply = if (Regex("briefing|ब्रीफिंग|update|अपडेट|aaj ka haal|आज का हाल", RegexOption.IGNORE_CASE).containsMatchIn(said)) doBriefing() else think(said)
                 if (reply.isNotBlank()) Logx.add("Jarvis: $reply")
@@ -160,6 +161,50 @@ class JarvisService : Service() {
         return ""
     }
 
+    private fun voiceCommand(said: String): Boolean {
+        val s = said.lowercase()
+        val tokens = s.split(Regex("[\\s,.]+"))
+        val byName = GeminiVoice.ALIASES.entries.firstOrNull { (_, al) ->
+            tokens.any { tk -> al.any { a -> tk == a || (a.length >= 4 && tk.startsWith(a)) } }
+        }?.key
+        if (byName != null) {
+            val male = GeminiVoice.MALE.contains(byName)
+            val list = if (male) GeminiVoice.MALE else GeminiVoice.FEMALE
+            val ni = list.indexOf(byName)
+            getSharedPreferences("jarvis", MODE_PRIVATE).edit()
+                .putString("gender", if (male) "male" else "female").putInt("vidx", ni).putString("gvoice_name", byName).apply()
+            Logx.add("Awaaz badli: $byName")
+            speak(if (male) "Theek hai, ab main $byName awaaz mein hoon." else "Theek hai, ab main $byName ki awaaz mein hoon.", true)
+            return true
+        }
+        if (!Regex("voice|awaaz|aawaz|आवाज|वर्जन|वर्ज़न|version").containsMatchIn(s)) return false
+        val p = getSharedPreferences("jarvis", MODE_PRIVATE)
+        val gender: String? = when {
+            Regex("female|फीमेल|फिमेल|ladki|लड़की|लडकी|औरत|woman").containsMatchIn(s) -> "female"
+            Regex("male|मेल|ladka|लड़का|लडका|आदमी|मर्द").containsMatchIn(s) -> "male"
+            else -> null
+        }
+        val cur = p.getString("gender", "female") ?: "female"
+        val idx = p.getInt("vidx", 0)
+        val nextWord = Regex("next|badlo|बदलो|doosri|dusri|दूसरी|दूसरा|दुसरी").containsMatchIn(s)
+        val num = Regex("[1-4]").find(s)?.value?.toInt() ?: when {
+            Regex("(^|\\s)एक(\\s|$)").containsMatchIn(s) -> 1
+            Regex("(^|\\s)दो(\\s|$)").containsMatchIn(s) -> 2
+            Regex("(^|\\s)तीन(\\s|$)").containsMatchIn(s) -> 3
+            Regex("(^|\\s)चार(\\s|$)").containsMatchIn(s) -> 4
+            else -> null
+        }
+        if (gender == null && num == null && !nextWord) return false
+        val g = gender ?: cur
+        var ni = if (gender != null && gender != cur) 0 else idx
+        if (num != null) ni = num - 1 else if (nextWord && (gender == null || gender == cur)) ni = (idx + 1) % 4
+        val list = if (g == "male") GeminiVoice.MALE else GeminiVoice.FEMALE
+        p.edit().putString("gender", g).putInt("vidx", ni).putString("gvoice_name", list[ni]).apply()
+        Logx.add("Awaaz badli: $g ${ni + 1} (${list[ni]})")
+        speak(if (g == "male") "Theek hai, ab main male awaaz number ${ni + 1} mein hoon." else "Theek hai, ab main female awaaz number ${ni + 1} mein hoon.", true)
+        return true
+    }
+
     private fun isExit(t: String): Boolean {
         val s = t.lowercase()
         return listOf("bye", "band karo", "bas karo", "stop", "ruk jao", "बाय", "बंद करो", "बस करो", "रुक जाओ").any { s.contains(it) }
@@ -178,7 +223,9 @@ class JarvisService : Service() {
         while (history.length() > 24) history.remove(0)
         try {
             repeat(5) {
-                val resp = Gemini.call(key, history, "\n\nPhone ke contacts (naam jaise saved hain): " + Tools.contactNames(this))
+                val male = getSharedPreferences("jarvis", MODE_PRIVATE).getString("gender", "female") == "male"
+                val persona = if (male) "\n\nAbhi tumhari awaaz male hai: khud ko male maan kar bolo (karta hoon, raha hoon). Jazbaat dikhao: khushi, chinta, mazaak." else "\n\nAbhi tumhari awaaz female hai: khud ko female maan kar bolo (karti hoon, rahi hoon). Jazbaat dikhao: khushi, chinta, mazaak."
+                val resp = Gemini.call(key, history, persona + "\n\nPhone ke contacts (naam jaise saved hain): " + Tools.contactNames(this))
                 val content = resp.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")
                     ?: return "Mujhe jawab nahi mila, dobara bolo."
                 history.put(content)
@@ -229,7 +276,7 @@ class JarvisService : Service() {
     fun speak(text: String, premium: Boolean = false) {
         if (text.isBlank()) return
         val prefs = getSharedPreferences("jarvis", MODE_PRIVATE)
-        val useG = prefs.getBoolean("gvoice", true) && (premium || prefs.getBoolean("gall", false))
+        val useG = prefs.getBoolean("gvoice", true)
         if (useG && GeminiVoice.say(this, prefs.getString("key", "") ?: "", text)) return
         localSpeak(text)
     }

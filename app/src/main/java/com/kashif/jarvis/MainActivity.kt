@@ -53,49 +53,35 @@ class MainActivity : Activity() {
         }
         btn("STOP") { stopService(Intent(this, JarvisService::class.java)) }
 
-        col.addView(TextView(this).apply { text = "Awaaz:"; textSize = 16f; setPadding(0, 32, 0, 0) })
+        col.addView(TextView(this).apply { text = "Awaaz (Gemini, emotion ke saath):"; textSize = 16f; setPadding(0, 32, 0, 0) })
         col.addView(CheckBox(this).apply {
-            text = "Gemini awaaz (Leda): briefing aur greeting mein"
+            text = "Gemini awaaz on (off karo to phone ki awaaz)"
             isChecked = prefs.getBoolean("gvoice", true)
             setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean("gvoice", v).apply() }
         })
         col.addView(CheckBox(this).apply {
-            text = "Har jawab Gemini awaaz mein (roz ~8 baar hi chalega)"
-            isChecked = prefs.getBoolean("gall", false)
-            setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean("gall", v).apply() }
+            text = "Meri Gemini billing Tier 1 hai (zyada awaaz/din)"
+            isChecked = prefs.getBoolean("tier1", false)
+            setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean("tier1", v).apply() }
         })
-        btn("Leda awaaz test") {
-            Thread {
-                val ok = GeminiVoice.say(this, prefs.getString("key", "") ?: "", "Namaste Kashif, main Jarvis hoon. Aaj aap kaise ho?")
-                Logx.add("Leda test: " + if (ok) "chala" else "nahi chala")
-            }.start()
-        }
-        col.addView(TextView(this).apply { text = "Phone ki awaaz chuno:"; setPadding(0, 24, 0, 0) })
+        val all = GeminiVoice.FEMALE + GeminiVoice.MALE
+        val names = GeminiVoice.FEMALE.mapIndexed { i, n -> "Female ${i + 1} - $n" } + GeminiVoice.MALE.mapIndexed { i, n -> "Male ${i + 1} - $n" }
         val sp = Spinner(this)
-        col.addView(sp)
-        var tts: TextToSpeech? = null
-        tts = TextToSpeech(this) { st ->
-            if (st == TextToSpeech.SUCCESS) {
-                val vs = (tts?.voices ?: emptySet()).filter { it.locale.country == "IN" && it.locale.language in listOf("hi", "en") }.sortedBy { it.name }
-                runOnUiThread {
-                    sp.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, vs.map { it.name })
-                    val cur = prefs.getString("voice", "")
-                    val idx = vs.indexOfFirst { it.name == cur }
-                    if (idx >= 0) sp.setSelection(idx)
-                    sp.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                        override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
-                            prefs.edit().putString("voice", vs[pos].name).apply()
-                        }
-                        override fun onNothingSelected(p: AdapterView<*>?) {}
-                    }
-                }
+        sp.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, names)
+        val cur = all.indexOf(prefs.getString("gvoice_name", "Leda"))
+        if (cur >= 0) sp.setSelection(cur)
+        sp.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                prefs.edit().putString("gvoice_name", all[pos]).putString("gender", if (pos >= 4) "male" else "female").putInt("vidx", pos % 4).apply()
             }
+            override fun onNothingSelected(p: AdapterView<*>?) {}
         }
-        btn("Is phone awaaz ka test") {
-            val name = prefs.getString("voice", "")
-            tts?.voices?.firstOrNull { it.name == name }?.let { tts?.voice = it }
-            tts?.setPitch(1.05f)
-            tts?.speak("Namaste Kashif, main Jarvis hoon. Aaj aap kaise ho?", TextToSpeech.QUEUE_FLUSH, null, "t")
+        col.addView(sp)
+        btn("Is awaaz ka test") {
+            Thread {
+                val ok = GeminiVoice.say(this, prefs.getString("key", "") ?: "", "Namaste Kashif, main Jarvis hoon. Aaj aap kaise ho?", true)
+                Logx.add("Awaaz test: " + if (ok) "chala" else "nahi chala")
+            }.start()
         }
 
         logView = TextView(this).apply { textSize = 12f; setPadding(0, 24, 0, 0) }

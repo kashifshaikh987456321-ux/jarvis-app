@@ -18,21 +18,41 @@ import java.util.TimeZone
 
 object GeminiVoice {
     private const val MODEL = "gemini-2.5-flash-preview-tts"
-    private const val DAILY = 8
-    private const val STYLE = "Speak like a warm, expressive young Indian woman talking to a close friend, in natural Hinglish. " +
-        "Use lively pitch changes, small pauses and soft laughs. Sound genuinely happy for good news and gently concerned when something is wrong. Say: "
+    val FEMALE = listOf("Leda", "Zephyr", "Aoede", "Gacrux")
+    val MALE = listOf("Puck", "Charon", "Fenrir", "Orus")
+
+    /** bolne mein jo spellings aati hain (lowercase) */
+    val ALIASES: Map<String, List<String>> = mapOf(
+        "Leda" to listOf("leda", "lida", "leeda", "लीडा", "लेडा", "लेदा", "लिडा"),
+        "Zephyr" to listOf("zephyr", "zepher", "zefar", "jefar", "ज़ेफ़र", "ज़ेफर", "जेफर", "जेफायर", "ज़ेफ़िर"),
+        "Aoede" to listOf("aoede", "aode", "aoide", "ओडे", "आओडे", "आओइडे", "एओडे", "ओइडे"),
+        "Gacrux" to listOf("gacrux", "gacrus", "gakrux", "गक्रक्स", "गैक्रक्स", "गेक्रक्स", "गाक्रक्स", "गैक्रस"),
+        "Puck" to listOf("puck", "puk", "पक", "पुक", "पक्क"),
+        "Charon" to listOf("charon", "karon", "charan", "चारोन", "कैरोन", "करोन", "चरोन"),
+        "Fenrir" to listOf("fenrir", "fenrer", "फेनरिर", "फेन्रिर", "फेनरीर", "फेनरिल", "फ़ेनरिर"),
+        "Orus" to listOf("orus", "orous", "ओरस", "ओरुस", "ऑरस", "ओरेस")
+    )
+
+    private fun style(gender: String): String {
+        val who = if (gender == "male") "man" else "woman"
+        return "Speak like a warm, expressive young Indian $who talking to a close friend, in natural Hinglish. " +
+            "Use lively pitch changes, small pauses and soft laughs. Sound genuinely happy for good news, excited for exciting news and gently concerned when something is wrong. Say: "
+    }
 
     private fun pday(): String =
         SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getTimeZone("America/Los_Angeles") }.format(Date())
 
     @Synchronized
-    private fun reserve(ctx: Context): Boolean {
+    private fun reserve(ctx: Context, wait: Boolean): Boolean {
         val p = ctx.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
+        val tier1 = p.getBoolean("tier1", false)
+        val daily = if (tier1) 95 else 9
+        val gap = if (tier1) 6500L else 21000L           // free: 3/min, tier1: 10/min
         val d = pday()
         val n = if (p.getString("tts_day", "") == d) p.getInt("tts_n", 0) else 0
-        if (n >= DAILY) return false
-        val wait = 21000 - (System.currentTimeMillis() - p.getLong("tts_last", 0))   // 3 requests/min
-        if (wait > 0) Thread.sleep(wait)
+        if (n >= daily) return false
+        val left = gap - (System.currentTimeMillis() - p.getLong("tts_last", 0))
+        if (left > 0) { if (wait) Thread.sleep(left) else return false }
         p.edit().putString("tts_day", d).putInt("tts_n", n + 1).putLong("tts_last", System.currentTimeMillis()).apply()
         return true
     }
@@ -46,15 +66,17 @@ object GeminiVoice {
         MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
 
     /** Plays text in the Gemini voice. Returns false if it could not (caller falls back to phone voice). */
-    fun say(ctx: Context, key: String, text: String): Boolean {
+    fun say(ctx: Context, key: String, text: String, wait: Boolean = false): Boolean {
         if (key.isBlank() || text.isBlank() || text.length > 1500) return false
         return try {
-            val voice = ctx.getSharedPreferences("jarvis", Context.MODE_PRIVATE).getString("gvoice_name", "Leda") ?: "Leda"
+            val sp = ctx.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
+            val voice = sp.getString("gvoice_name", "Leda") ?: "Leda"
+            val gender = sp.getString("gender", "female") ?: "female"
             val f = File(ctx.cacheDir, "v_" + sha(voice + text) + ".pcm")
             var pcm: ByteArray? = if (f.exists()) f.readBytes() else null
             if (pcm == null) {
-                if (!reserve(ctx)) { Logx.add("Gemini awaaz: aaj ki limit khatam, phone ki awaaz"); return false }
-                pcm = fetch(ctx, key, text, voice) ?: return false
+                if (!reserve(ctx, wait)) { Logx.add("Gemini awaaz: limit/gap, phone ki awaaz"); return false }
+                pcm = fetch(ctx, key, text, voice, gender) ?: return false
                 f.writeBytes(pcm)
             }
             play(pcm)
@@ -65,9 +87,9 @@ object GeminiVoice {
         }
     }
 
-    private fun fetch(ctx: Context, key: String, text: String, voice: String): ByteArray? {
+    private fun fetch(ctx: Context, key: String, text: String, voice: String, gender: String): ByteArray? {
         val body = JSONObject()
-            .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", STYLE + text)))))
+            .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", style(gender) + text)))))
             .put("generationConfig", JSONObject()
                 .put("responseModalities", JSONArray().put("AUDIO"))
                 .put("speechConfig", JSONObject().put("voiceConfig", JSONObject()
