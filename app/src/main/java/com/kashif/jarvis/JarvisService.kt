@@ -54,6 +54,9 @@ class JarvisService : Service() {
             if (st == TextToSpeech.SUCCESS) {
                 val r = tts?.setLanguage(Locale("hi", "IN"))
                 if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) tts?.setLanguage(Locale("en", "IN"))
+                val vn = getSharedPreferences("jarvis", MODE_PRIVATE).getString("voice", "") ?: ""
+                if (vn.isNotBlank()) tts?.voices?.firstOrNull { it.name == vn }?.let { tts?.voice = it }
+                tts?.setPitch(1.05f)
                 ttsReady = true
             } else Logx.add("TTS init fail")
         }
@@ -92,14 +95,14 @@ class JarvisService : Service() {
 
     private fun session() {
         try {
-            speak("Haan, boliye.")
+            speak("Haan, boliye.", true)
             val prefs = getSharedPreferences("jarvis", MODE_PRIVATE)
             val today = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(java.util.Date())
             val done = prefs.getString("last_brief", "") == today
             val hasKey = !(prefs.getString("key", "") ?: "").isBlank()
-            Logx.add("Daily briefing: " + if (done) "aaj ho chuki" else if (!hasKey) "key nahi hai" else "ab hogi")
+            if (!done) Logx.add("Daily briefing: " + if (!hasKey) "key nahi hai" else "ab hogi")
             if (!done && hasKey) {
-                speak("Ek second, aaj ka update nikalti hoon.")
+                speak("Ek second, aaj ka update nikalti hoon.", true)
                 doBriefing()
                 if (briefOk) prefs.edit().putString("last_brief", today).apply()
             }
@@ -110,9 +113,9 @@ class JarvisService : Service() {
                 if (said == null) { if (++silent >= 2) break else continue }
                 silent = 0; last = System.currentTimeMillis()
                 Logx.add("Suna: $said")
-                if (isExit(said)) { speak("Theek hai, jab zarurat ho bula lena."); break }
+                if (isExit(said)) { speak("Theek hai, jab zarurat ho bula lena.", true); break }
                 val reply = if (Regex("briefing|ब्रीफिंग|update|अपडेट|aaj ka haal|आज का हाल", RegexOption.IGNORE_CASE).containsMatchIn(said)) doBriefing() else think(said)
-                Logx.add("Jarvis: $reply")
+                if (reply.isNotBlank()) Logx.add("Jarvis: $reply")
                 speak(reply)
                 last = System.currentTimeMillis()
             }
@@ -153,7 +156,7 @@ class JarvisService : Service() {
         history.put(JSONObject().put("role", "model").put("parts", JSONArray().put(JSONObject().put("text", out))))
         briefOk = out.isNotBlank() && !out.startsWith("Briefing nahi")
         Logx.add("Jarvis: $out")
-        speak(out)
+        speak(out, true)
         return ""
     }
 
@@ -175,7 +178,7 @@ class JarvisService : Service() {
         while (history.length() > 24) history.remove(0)
         try {
             repeat(5) {
-                val resp = Gemini.call(key, history)
+                val resp = Gemini.call(key, history, "\n\nPhone ke contacts (naam jaise saved hain): " + Tools.contactNames(this))
                 val content = resp.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")
                     ?: return "Mujhe jawab nahi mila, dobara bolo."
                 history.put(content)
@@ -213,12 +216,25 @@ class JarvisService : Service() {
 
     fun confirm(q: String): Boolean {
         speak(q)
-        val a = (listenOnce() ?: return false).lowercase()
-        if (listOf("nahi", "nahin", "no", "mat", "cancel", "नहीं", "मत", "ना ").any { a.contains(it) }) return false
-        return listOf("haan", "han", "ha", "yes", "kar do", "bhej", "ok", "theek", "हाँ", "हां", "हा", "जी", "कर दो", "भेज", "ठीक").any { a.contains(it) }
+        for (i in 0..2) {
+            val a = listenOnce()?.lowercase()
+            if (a == null) { if (i < 2) speak("Haan ya na bolo."); continue }
+            if (listOf("nahi", "nahin", "no", "mat", "cancel", "नहीं", "मत", "ना ").any { a.contains(it) }) return false
+            if (listOf("haan", "han", "ha", "yes", "kar do", "bhej", "ok", "theek", "हाँ", "हां", "हा", "जी", "कर दो", "भेज", "ठीक").any { a.contains(it) }) return true
+            if (i < 2) speak("Samjhi nahi. Haan ya na bolo.")
+        }
+        return false
     }
 
-    fun speak(text: String) {
+    fun speak(text: String, premium: Boolean = false) {
+        if (text.isBlank()) return
+        val prefs = getSharedPreferences("jarvis", MODE_PRIVATE)
+        val useG = prefs.getBoolean("gvoice", true) && (premium || prefs.getBoolean("gall", false))
+        if (useG && GeminiVoice.say(this, prefs.getString("key", "") ?: "", text)) return
+        localSpeak(text)
+    }
+
+    private fun localSpeak(text: String) {
         if (!ttsReady || text.isBlank()) return
         val latch = CountDownLatch(1)
         val id = System.nanoTime().toString()
@@ -254,7 +270,8 @@ class JarvisService : Service() {
             })
             sr.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN"))
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
+                .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1800L))
         }
         latch.await(15, TimeUnit.SECONDS)
         return result?.takeIf { it.isNotBlank() }

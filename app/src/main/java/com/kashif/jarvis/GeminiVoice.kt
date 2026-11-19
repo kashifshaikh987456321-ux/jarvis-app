@@ -1,0 +1,105 @@
+package com.kashif.jarvis
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import android.util.Base64
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+
+object GeminiVoice {
+    private const val MODEL = "gemini-2.5-flash-preview-tts"
+    private const val DAILY = 8
+    private const val STYLE = "Speak like a warm, expressive young Indian woman talking to a close friend, in natural Hinglish. " +
+        "Use lively pitch changes, small pauses and soft laughs. Sound genuinely happy for good news and gently concerned when something is wrong. Say: "
+
+    private fun pday(): String =
+        SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getTimeZone("America/Los_Angeles") }.format(Date())
+
+    @Synchronized
+    private fun reserve(ctx: Context): Boolean {
+        val p = ctx.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
+        val d = pday()
+        val n = if (p.getString("tts_day", "") == d) p.getInt("tts_n", 0) else 0
+        if (n >= DAILY) return false
+        val wait = 21000 - (System.currentTimeMillis() - p.getLong("tts_last", 0))   // 3 requests/min
+        if (wait > 0) Thread.sleep(wait)
+        p.edit().putString("tts_day", d).putInt("tts_n", n + 1).putLong("tts_last", System.currentTimeMillis()).apply()
+        return true
+    }
+
+    private fun markExhausted(ctx: Context) {
+        ctx.getSharedPreferences("jarvis", Context.MODE_PRIVATE).edit()
+            .putString("tts_day", pday()).putInt("tts_n", 99).apply()
+    }
+
+    private fun sha(s: String): String =
+        MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
+
+    /** Plays text in the Gemini voice. Returns false if it could not (caller falls back to phone voice). */
+    fun say(ctx: Context, key: String, text: String): Boolean {
+        if (key.isBlank() || text.isBlank() || text.length > 1500) return false
+        return try {
+            val voice = ctx.getSharedPreferences("jarvis", Context.MODE_PRIVATE).getString("gvoice_name", "Leda") ?: "Leda"
+            val f = File(ctx.cacheDir, "v_" + sha(voice + text) + ".pcm")
+            var pcm: ByteArray? = if (f.exists()) f.readBytes() else null
+            if (pcm == null) {
+                if (!reserve(ctx)) { Logx.add("Gemini awaaz: aaj ki limit khatam, phone ki awaaz"); return false }
+                pcm = fetch(ctx, key, text, voice) ?: return false
+                f.writeBytes(pcm)
+            }
+            play(pcm)
+            true
+        } catch (e: Exception) {
+            Logx.add("Gemini awaaz fail: ${e.javaClass.simpleName}")
+            false
+        }
+    }
+
+    private fun fetch(ctx: Context, key: String, text: String, voice: String): ByteArray? {
+        val body = JSONObject()
+            .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", STYLE + text)))))
+            .put("generationConfig", JSONObject()
+                .put("responseModalities", JSONArray().put("AUDIO"))
+                .put("speechConfig", JSONObject().put("voiceConfig", JSONObject()
+                    .put("prebuiltVoiceConfig", JSONObject().put("voiceName", voice)))))
+        val c = URL("https://generativelanguage.googleapis.com/v1beta/models/$MODEL:generateContent").openConnection() as HttpURLConnection
+        c.requestMethod = "POST"; c.connectTimeout = 15000; c.readTimeout = 60000; c.doOutput = true
+        c.setRequestProperty("Content-Type", "application/json")
+        c.setRequestProperty("x-goog-api-key", key)
+        c.outputStream.use { it.write(body.toString().toByteArray()) }
+        val code = c.responseCode
+        val resp = (if (code in 200..299) c.inputStream else c.errorStream).bufferedReader().readText()
+        if (code == 429) { markExhausted(ctx); Logx.add("Gemini awaaz 429: limit khatam"); return null }
+        if (code !in 200..299) { Logx.add("Gemini awaaz HTTP $code"); return null }
+        val data = JSONObject(resp).optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")
+            ?.optJSONArray("parts")?.optJSONObject(0)?.optJSONObject("inlineData")?.optString("data")
+        if (data.isNullOrBlank()) { Logx.add("Gemini awaaz: audio nahi mila"); return null }
+        return Base64.decode(data, Base64.DEFAULT)
+    }
+
+    private fun play(pcm: ByteArray) {
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            .setAudioFormat(AudioFormat.Builder().setSampleRate(24000)
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+            .setBufferSizeInBytes(pcm.size)
+            .setTransferMode(AudioTrack.MODE_STATIC).build()
+        track.write(pcm, 0, pcm.size)
+        track.play()
+        val frames = pcm.size / 2
+        val deadline = System.currentTimeMillis() + frames * 1000L / 24000 + 3000
+        while (track.playbackHeadPosition < frames && System.currentTimeMillis() < deadline) Thread.sleep(100)
+        track.stop(); track.release()
+    }
+}

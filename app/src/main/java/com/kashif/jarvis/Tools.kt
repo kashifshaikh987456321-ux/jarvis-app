@@ -51,13 +51,13 @@ object Tools {
             "read_notifications" -> JarvisNotifications.text()
             "open_app" -> openApp(a.optString("app"), s)
             "call_contact" -> {
-                val c = resolve(a.optString("who"), s) ?: return "Contact nahi mila"
+                val c = resolve(a.optString("who"), s) ?: return "Is naam ka contact nahi mila, user se naam dobara bolne ko kaho"
                 if (!s.confirm("${c.first} ko call lagaun?")) return "User ne mana kar diya"
                 s.launch(Intent(Intent.ACTION_CALL, Uri.parse("tel:${c.second}")))
                 "Call lag gayi"
             }
             "send_sms" -> {
-                val c = resolve(a.optString("who"), s) ?: return "Contact nahi mila"
+                val c = resolve(a.optString("who"), s) ?: return "Is naam ka contact nahi mila, user se naam dobara bolne ko kaho"
                 val msg = a.optString("message")
                 if (!s.confirm("${c.first} ko SMS bhejun: $msg ?")) return "User ne mana kar diya"
                 val sm = SmsManager.getDefault()
@@ -158,7 +158,7 @@ object Tools {
     }
 
     private fun whatsapp(who: String, msg: String, s: JarvisService): String {
-        val c = resolve(who, s) ?: return "Contact nahi mila"
+        val c = resolve(who, s) ?: return "Is naam ka contact nahi mila, user se naam dobara bolne ko kaho"
         if (JarvisAccessibility.instance == null) return "Accessibility service on nahi hai, auto-send nahi ho sakta"
         if (!s.confirm("${c.first} ko WhatsApp pe bhejun: $msg ?")) return "User ne mana kar diya"
         val digits = c.second.filter { it.isDigit() }
@@ -170,17 +170,52 @@ object Tools {
         return if (JarvisAccessibility.clicked) "WhatsApp message bhej diya" else "Chat khul gayi par Send button nahi mila"
     }
 
+    private var cache: List<Pair<String, String>> = emptyList()
+    private var cacheAt = 0L
+
+    fun contacts(s: JarvisService): List<Pair<String, String>> {
+        if (System.currentTimeMillis() - cacheAt < 300000 && cache.isNotEmpty()) return cache
+        val out = ArrayList<Pair<String, String>>()
+        try {
+            s.contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
+                null, null, null
+            )?.use { c -> while (c.moveToNext()) out.add(Pair(c.getString(0) ?: "", c.getString(1) ?: "")) }
+        } catch (e: Exception) { Logx.add("Contacts error: ${e.javaClass.simpleName}") }
+        cache = out.filter { it.first.isNotBlank() && it.second.isNotBlank() }
+        cacheAt = System.currentTimeMillis()
+        return cache
+    }
+
+    fun contactNames(s: JarvisService): String =
+        contacts(s).map { it.first }.distinct().take(400).joinToString("; ")
+
+    private fun lev(a: String, b: String): Int {
+        val d = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            var prev = d[0]; d[0] = i
+            for (j in 1..b.length) {
+                val tmp = d[j]
+                d[j] = minOf(d[j] + 1, d[j - 1] + 1, prev + if (a[i - 1] == b[j - 1]) 0 else 1)
+                prev = tmp
+            }
+        }
+        return d[b.length]
+    }
+
     /** returns (display name, number with country code) */
     private fun resolve(who: String, s: JarvisService): Pair<String, String>? {
         val raw = who.trim()
         val onlyNum = raw.filter { it.isDigit() || it == '+' }
         if (onlyNum.count { it.isDigit() } >= 7 && raw.count { it.isLetter() } == 0) return Pair(raw, norm(onlyNum))
-        val cur = s.contentResolver.query(
-            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-            arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
-            "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?", arrayOf("%$raw%"), null
-        ) ?: return null
-        cur.use { if (it.moveToFirst()) return Pair(it.getString(0), norm(it.getString(1))) }
+        val all = contacts(s)
+        val q = raw.lowercase()
+        all.firstOrNull { it.first.lowercase() == q }?.let { return Pair(it.first, norm(it.second)) }
+        all.firstOrNull { it.first.lowercase().contains(q) }?.let { return Pair(it.first, norm(it.second)) }
+        val best = all.minByOrNull { lev(q, it.first.lowercase()) }
+        if (best != null && lev(q, best.first.lowercase()) <= maxOf(2, q.length / 3)) return Pair(best.first, norm(best.second))
+        Logx.add("Contact nahi mila: $raw")
         return null
     }
 
