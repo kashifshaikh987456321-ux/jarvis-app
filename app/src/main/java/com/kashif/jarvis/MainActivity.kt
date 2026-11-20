@@ -64,6 +64,11 @@ class MainActivity : Activity() {
             isChecked = prefs.getBoolean("tier1", false)
             setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean("tier1", v).apply() }
         })
+        col.addView(CheckBox(this).apply {
+            text = "Jarvis bolte waqt beech mein bolo to ruk jaye (galat ruke to off karo)"
+            isChecked = prefs.getBoolean("barge", true)
+            setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean("barge", v).apply() }
+        })
         val all = GeminiVoice.FEMALE + GeminiVoice.MALE
         val names = GeminiVoice.FEMALE.mapIndexed { i, n -> "Female ${i + 1} - $n" } + GeminiVoice.MALE.mapIndexed { i, n -> "Male ${i + 1} - $n" }
         val sp = Spinner(this)
@@ -72,7 +77,8 @@ class MainActivity : Activity() {
         if (cur >= 0) sp.setSelection(cur)
         sp.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
-                prefs.edit().putString("gvoice_name", all[pos]).putString("gender", if (pos >= 4) "male" else "female").putInt("vidx", pos % 4).apply()
+                val nf = GeminiVoice.FEMALE.size
+                prefs.edit().putString("gvoice_name", all[pos]).putString("gender", if (pos >= nf) "male" else "female").putInt("vidx", if (pos >= nf) pos - nf else pos).apply()
             }
             override fun onNothingSelected(p: AdapterView<*>?) {}
         }

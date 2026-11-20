@@ -17,9 +17,29 @@ import java.util.Locale
 import java.util.TimeZone
 
 object GeminiVoice {
+    @Volatile private var cancel = false
+    @Volatile var onPlayStart: (() -> Unit)? = null
+    @Volatile private var lastPcm: ByteArray? = null
+    @Volatile private var lastPos = 0          // kitne frames bol chuka
+
+    fun canResume(): Boolean { val p = lastPcm ?: return false; return lastPos < p.size / 2 - 4800 }
+    fun clearResume() { lastPcm = null; lastPos = 0 }
+
+    /** Roke hue jawab ko wahin se (thoda pehle se) dobara bolo */
+    fun resume(): Boolean {
+        val p = lastPcm ?: return false
+        cancel = false
+        play(p, maxOf(0, lastPos - 12000))
+        return true
+    }
+    @Volatile private var track: AudioTrack? = null
+
+    /** Beech mein roko */
+    fun stop() { cancel = true; try { track?.stop() } catch (e: Exception) {} }
+
     private const val MODEL = "gemini-2.5-flash-preview-tts"
-    val FEMALE = listOf("Leda", "Zephyr", "Aoede", "Gacrux")
-    val MALE = listOf("Puck", "Charon", "Fenrir", "Orus")
+    val FEMALE = listOf("Leda", "Zephyr", "Gacrux")
+    val MALE = listOf("Algieba", "Iapetus", "Umbriel", "Sadachbia", "Achird", "Algenib", "Enceladus", "Zubenelgenubi")
 
     /** bolne mein jo spellings aati hain (lowercase) */
     val ALIASES: Map<String, List<String>> = mapOf(
@@ -30,7 +50,15 @@ object GeminiVoice {
         "Puck" to listOf("puck", "puk", "पक", "पुक", "पक्क"),
         "Charon" to listOf("charon", "karon", "charan", "चारोन", "कैरोन", "करोन", "चरोन"),
         "Fenrir" to listOf("fenrir", "fenrer", "फेनरिर", "फेन्रिर", "फेनरीर", "फेनरिल", "फ़ेनरिर"),
-        "Orus" to listOf("orus", "orous", "ओरस", "ओरुस", "ऑरस", "ओरेस")
+        "Orus" to listOf("orus", "orous", "ओरस", "ओरुस", "ऑरस", "ओरेस"),
+        "Algieba" to listOf("algieba", "algiba", "अल्जीबा", "अल्गीबा", "अलजीबा"),
+        "Iapetus" to listOf("iapetus", "iapetas", "इयापेटस", "आइपेटस", "इपेटस", "आयपेटस"),
+        "Umbriel" to listOf("umbriel", "umbrial", "उम्ब्रिएल", "अंब्रियल", "उमब्रिएल", "अम्ब्रियल"),
+        "Sadachbia" to listOf("sadachbia", "sadachbiya", "सदाचबिया", "सादाचबिया", "सदाक्बिया"),
+        "Achird" to listOf("achird", "akird", "अकर्ड", "अचर्ड", "आचर्ड"),
+        "Algenib" to listOf("algenib", "aljenib", "अल्जेनिब", "अल्गेनिब", "अलजेनिब"),
+        "Enceladus" to listOf("enceladus", "enselados", "एनसेलाडस", "एनसेलेडस", "एंसेलाडस"),
+        "Zubenelgenubi" to listOf("zubenelgenubi", "ज़ुबेनेल्गेनुबी", "जुबेनेलगेनुबी", "जुबेनेल")
     )
 
     private fun style(gender: String): String {
@@ -68,6 +96,7 @@ object GeminiVoice {
     /** Plays text in the Gemini voice. Returns false if it could not (caller falls back to phone voice). */
     fun say(ctx: Context, key: String, text: String, wait: Boolean = false): Boolean {
         if (key.isBlank() || text.isBlank() || text.length > 1500) return false
+        cancel = false
         return try {
             val sp = ctx.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
             val voice = sp.getString("gvoice_name", "Leda") ?: "Leda"
@@ -79,6 +108,7 @@ object GeminiVoice {
                 pcm = fetch(ctx, key, text, voice, gender) ?: return false
                 f.writeBytes(pcm)
             }
+            lastPcm = pcm; lastPos = 0
             play(pcm)
             true
         } catch (e: Exception) {
@@ -109,7 +139,8 @@ object GeminiVoice {
         return Base64.decode(data, Base64.DEFAULT)
     }
 
-    private fun play(pcm: ByteArray) {
+    private fun play(full: ByteArray, offsetFrames: Int = 0) {
+        val pcm = if (offsetFrames > 0) full.copyOfRange(offsetFrames * 2, full.size) else full
         val track = AudioTrack.Builder()
             .setAudioAttributes(AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
@@ -117,11 +148,16 @@ object GeminiVoice {
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
             .setBufferSizeInBytes(pcm.size)
             .setTransferMode(AudioTrack.MODE_STATIC).build()
+        this.track = track
         track.write(pcm, 0, pcm.size)
-        track.play()
+        if (!cancel) { track.play(); try { onPlayStart?.invoke() } catch (e: Exception) {} }
         val frames = pcm.size / 2
         val deadline = System.currentTimeMillis() + frames * 1000L / 24000 + 3000
-        while (track.playbackHeadPosition < frames && System.currentTimeMillis() < deadline) Thread.sleep(100)
-        track.stop(); track.release()
+        while (!cancel && track.playbackHeadPosition < frames && System.currentTimeMillis() < deadline) Thread.sleep(100)
+        val head = try { track.playbackHeadPosition } catch (e: Exception) { 0 }
+        lastPos = if (cancel) offsetFrames + head else full.size / 2
+        try { track.stop() } catch (e: Exception) {}
+        track.release()
+        this.track = null
     }
 }

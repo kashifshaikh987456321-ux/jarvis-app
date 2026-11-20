@@ -113,9 +113,14 @@ class JarvisService : Service() {
                 if (said == null) { if (++silent >= 2) break else continue }
                 silent = 0; last = System.currentTimeMillis()
                 Logx.add("Suna: $said")
+                if (isShutdown(said)) { shutdown(); return }
+                if (isPause(said)) { quickSay("Theek hai."); last = System.currentTimeMillis(); continue }
+                if (isContinue(said) && (GeminiVoice.canResume() || resumeSentences.isNotEmpty())) {
+                    resumeSpeech(); last = System.currentTimeMillis(); continue
+                }
                 if (voiceCommand(said)) { last = System.currentTimeMillis(); continue }
                 if (isExit(said)) { speak("Theek hai, jab zarurat ho bula lena.", true); break }
-                val reply = if (Regex("briefing|ब्रीफिंग|update|अपडेट|aaj ka haal|आज का हाल", RegexOption.IGNORE_CASE).containsMatchIn(said)) doBriefing() else think(said)
+                val reply = if (Regex("briefing|ब्रीफिंग|ब्रिफिंग|aaj ka update|आज का अपडेट|update batao|अपडेट बताओ|aaj ka haal|आज का हाल", RegexOption.IGNORE_CASE).containsMatchIn(said)) doBriefing() else think(said)
                 if (reply.isNotBlank()) Logx.add("Jarvis: $reply")
                 speak(reply)
                 last = System.currentTimeMillis()
@@ -171,11 +176,13 @@ class JarvisService : Service() {
             val male = GeminiVoice.MALE.contains(byName)
             val list = if (male) GeminiVoice.MALE else GeminiVoice.FEMALE
             val ni = list.indexOf(byName)
-            getSharedPreferences("jarvis", MODE_PRIVATE).edit()
-                .putString("gender", if (male) "male" else "female").putInt("vidx", ni).putString("gvoice_name", byName).apply()
-            Logx.add("Awaaz badli: $byName")
-            speak(if (male) "Theek hai, ab main $byName awaaz mein hoon." else "Theek hai, ab main $byName ki awaaz mein hoon.", true)
-            return true
+            if (ni >= 0) {
+                getSharedPreferences("jarvis", MODE_PRIVATE).edit()
+                    .putString("gender", if (male) "male" else "female").putInt("vidx", ni).putString("gvoice_name", byName).apply()
+                Logx.add("Awaaz badli: $byName")
+                speak(if (male) "Theek hai, ab main $byName awaaz mein hoon." else "Theek hai, ab main $byName ki awaaz mein hoon.", true)
+                return true
+            }
         }
         if (!Regex("voice|awaaz|aawaz|आवाज|वर्जन|वर्ज़न|version").containsMatchIn(s)) return false
         val p = getSharedPreferences("jarvis", MODE_PRIVATE)
@@ -187,7 +194,7 @@ class JarvisService : Service() {
         val cur = p.getString("gender", "female") ?: "female"
         val idx = p.getInt("vidx", 0)
         val nextWord = Regex("next|badlo|बदलो|doosri|dusri|दूसरी|दूसरा|दुसरी").containsMatchIn(s)
-        val num = Regex("[1-4]").find(s)?.value?.toInt() ?: when {
+        val num = Regex("[1-8]").find(s)?.value?.toInt() ?: when {
             Regex("(^|\\s)एक(\\s|$)").containsMatchIn(s) -> 1
             Regex("(^|\\s)दो(\\s|$)").containsMatchIn(s) -> 2
             Regex("(^|\\s)तीन(\\s|$)").containsMatchIn(s) -> 3
@@ -196,9 +203,10 @@ class JarvisService : Service() {
         }
         if (gender == null && num == null && !nextWord) return false
         val g = gender ?: cur
-        var ni = if (gender != null && gender != cur) 0 else idx
-        if (num != null) ni = num - 1 else if (nextWord && (gender == null || gender == cur)) ni = (idx + 1) % 4
         val list = if (g == "male") GeminiVoice.MALE else GeminiVoice.FEMALE
+        var ni = if (gender != null && gender != cur) 0 else idx
+        if (num != null) ni = num - 1 else if (nextWord && (gender == null || gender == cur)) ni = (idx + 1) % list.size
+        ni = ni.coerceIn(0, list.size - 1)
         p.edit().putString("gender", g).putInt("vidx", ni).putString("gvoice_name", list[ni]).apply()
         Logx.add("Awaaz badli: $g ${ni + 1} (${list[ni]})")
         speak(if (g == "male") "Theek hai, ab main male awaaz number ${ni + 1} mein hoon." else "Theek hai, ab main female awaaz number ${ni + 1} mein hoon.", true)
@@ -207,7 +215,36 @@ class JarvisService : Service() {
 
     private fun isExit(t: String): Boolean {
         val s = t.lowercase()
-        return listOf("bye", "band karo", "bas karo", "stop", "ruk jao", "बाय", "बंद करो", "बस करो", "रुक जाओ").any { s.contains(it) }
+        return listOf("bye", "band karo", "bas karo", "बाय", "बंद करो", "बस करो").any { s.contains(it) }
+    }
+
+    private fun isShutdown(t: String): Boolean {
+        val s = t.lowercase()
+        return Regex("shutdown|shut down|power off|switch off|off ho|off kar|ऑफ हो|ऑफ कर|बंद हो|band ho|jarvis off|जार्विस ऑफ").containsMatchIn(s)
+    }
+
+    private fun isPause(t: String): Boolean {
+        val s = t.lowercase().trim()
+        if (s.split(Regex("\\s+")).size > 4) return false
+        return Regex("(^|\\s)(ruk|ruko|rukiye|stop|chup|wait|hold on)(\\s|$)|रुक|रुको|चुप|एक मिनट|ek minute").containsMatchIn(s)
+    }
+
+    private fun isContinue(t: String): Boolean {
+        val s = t.lowercase()
+        if (s.split(Regex("\\s+")).size > 6) return false
+        return Regex("continue|aage|aagey|baaki|phir se|jari|आगे|जारी|बाकी|फिर से|कंटिन्यू|कन्टिन्यू|haan|हाँ|हां").containsMatchIn(s)
+    }
+
+    private fun shutdown() {
+        Logx.add("Shutdown")
+        quickSay("Theek hai, band ho rahi hoon. Bye!")
+        running = false
+        main.post {
+            try { wake?.stop(); wake?.shutdown() } catch (e: Exception) {}
+            wake = null
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        }
     }
 
     private fun think(text: String): String {
@@ -273,12 +310,82 @@ class JarvisService : Service() {
         return false
     }
 
+    @Volatile private var interrupted = false
+    @Volatile private var barge: BargeIn? = null
+    @Volatile private var pendingPcm: ByteArray? = null
+    @Volatile private var resumeSentences: List<String> = emptyList()
+
     fun speak(text: String, premium: Boolean = false) {
         if (text.isBlank()) return
+        GeminiVoice.clearResume(); resumeSentences = emptyList()
+        runSpeech { speakInner(text) }
+    }
+
+    /** Bolne ka kaam: beech mein rokne wala mic saath chalta hai */
+    private fun runSpeech(block: () -> Unit) {
+        interrupted = false
+        GeminiVoice.onPlayStart = { startBarge() }
+        try { block() } finally {
+            GeminiVoice.onPlayStart = null
+            val cap = endBarge()
+            if (cap != null) pendingPcm = cap
+        }
+    }
+
+    private fun startBarge() {
+        val prefs = getSharedPreferences("jarvis", MODE_PRIVATE)
+        if (!prefs.getBoolean("barge", true)) return
+        synchronized(this) {
+            if (barge != null) return
+            val b = BargeIn {
+                interrupted = true
+                main.post { tts?.stop() }
+                GeminiVoice.stop()
+            }
+            barge = b
+            b.start()
+        }
+    }
+
+    private fun endBarge(): ByteArray? {
+        val b = synchronized(this) { val x = barge; barge = null; x } ?: return null
+        return b.stop()
+    }
+
+    private fun speakInner(text: String) {
         val prefs = getSharedPreferences("jarvis", MODE_PRIVATE)
         val useG = prefs.getBoolean("gvoice", true)
         if (useG && GeminiVoice.say(this, prefs.getString("key", "") ?: "", text)) return
+        if (!interrupted) localSentences(splitSentences(text))
+    }
+
+    private fun splitSentences(text: String): List<String> =
+        text.split(Regex("(?<=[.!?।])\\s+")).map { it.trim() }.filter { it.isNotBlank() }
+
+    private fun localSentences(list: List<String>) {
+        for ((i, s) in list.withIndex()) {
+            if (interrupted) { resumeSentences = list.drop(i); return }
+            localSpeak(s)
+            if (interrupted) { resumeSentences = list.drop(i); return }
+        }
+    }
+
+    /** Roke hue jawab ko aage bolo. false = kuch bacha nahi. */
+    private fun resumeSpeech(): Boolean {
+        if (GeminiVoice.canResume()) { runSpeech { GeminiVoice.resume() }; return true }
+        if (resumeSentences.isNotEmpty()) {
+            val rs = resumeSentences; resumeSentences = emptyList()
+            runSpeech { localSentences(rs) }
+            return true
+        }
+        return false
+    }
+
+    /** Sirf phone ki awaaz, quota nahi lagta, beech mein rokna nahi */
+    private fun quickSay(text: String) {
+        val prev = interrupted
         localSpeak(text)
+        interrupted = prev
     }
 
     private fun localSpeak(text: String) {
@@ -287,9 +394,10 @@ class JarvisService : Service() {
         val id = System.nanoTime().toString()
         main.post {
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(u: String?) {}
+                override fun onStart(u: String?) { startBarge() }
                 override fun onDone(u: String?) { latch.countDown() }
                 @Deprecated("x") override fun onError(u: String?) { latch.countDown() }
+                override fun onStop(u: String?, i: Boolean) { latch.countDown() }
             })
             tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
         }
@@ -297,6 +405,20 @@ class JarvisService : Service() {
     }
 
     fun listenOnce(): String? {
+        val pcm = pendingPcm?.also { pendingPcm = null } ?: Mic.record() ?: return null
+        val key = getSharedPreferences("jarvis", MODE_PRIVATE).getString("key", "") ?: ""
+        if (key.isNotBlank()) {
+            try {
+                val txt = Gemini.transcribe(key, pcm, Tools.contactNames(this))
+                return txt.takeIf { it.isNotBlank() }
+            } catch (e: Exception) {
+                Logx.add("Transcribe fail (${e.message}), phone STT")
+            }
+        }
+        return listenAndroid()
+    }
+
+    private fun listenAndroid(): String? {
         val latch = CountDownLatch(1)
         var result: String? = null
         main.post {

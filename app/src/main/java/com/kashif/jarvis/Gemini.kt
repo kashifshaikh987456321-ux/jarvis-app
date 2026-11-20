@@ -1,5 +1,6 @@
 package com.kashif.jarvis
 
+import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -74,6 +75,24 @@ Kabhi-kabhi kaam ki chhoti suggestion de sakti ho, par zyada nahi."""
             .put("contents", contents)
             .put("tools", JSONArray().put(JSONObject().put("function_declarations", Tools.declarations())))
         return post(key, body)
+    }
+
+    /** Awaaz (PCM16 16kHz) ko Hinglish text mein badalta hai. */
+    fun transcribe(key: String, pcm: ByteArray, nameHints: String): String {
+        val prompt = "Ye audio Hinglish (Hindi aur English ka mix) mein bola gaya hai. Jo bola gaya hai use bilkul waisa hi Roman script mein likho (Hinglish), " +
+            "koi jawab ya explanation mat do, sirf transcript do. Agar saaf awaaz ya koi baat nahi hai to kuch mat likho. " +
+            "Bole gaye naam shayad inme se ho sakte hain (jo sahi lage wahi likho): $nameHints"
+        val parts = JSONArray()
+            .put(JSONObject().put("text", prompt))
+            .put(JSONObject().put("inline_data", JSONObject()
+                .put("mime_type", "audio/wav")
+                .put("data", Base64.encodeToString(Mic.wav(pcm), Base64.NO_WRAP))))
+        val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts)))
+        val ps = post(key, body).optJSONArray("candidates")?.optJSONObject(0)
+            ?.optJSONObject("content")?.optJSONArray("parts") ?: return ""
+        val sb = StringBuilder()
+        for (i in 0 until ps.length()) sb.append(ps.getJSONObject(i).optString("text", ""))
+        return sb.toString().trim()
     }
 
     /** One-shot text call, no function tools. search=true turns on Google Search grounding. */
