@@ -28,15 +28,13 @@ object Ui {
     }
 }
 
-/** Panel with two cut corners (top-left, bottom-right), a soft gradient and bright corner marks, like the reference. */
+/** Rounded panel (curved corners), a soft gradient and bright corner marks, like the reference. */
 class PanelBg(private val fill: Int, private val stroke: Int, private val cut: Float, private val marks: Boolean = true) : Drawable() {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     override fun draw(c: Canvas) {
         val r = bounds
         val l = r.left + 2f; val t = r.top + 2f; val rr = r.right - 2f; val b = r.bottom - 2f
-        val path = Path().apply {
-            moveTo(l + cut, t); lineTo(rr, t); lineTo(rr, b - cut); lineTo(rr - cut, b); lineTo(l, b); lineTo(l, t + cut); close()
-        }
+        val path = Path().apply { addRoundRect(RectF(l, t, rr, b), cut, cut, Path.Direction.CW) }
         p.style = Paint.Style.FILL
         p.shader = LinearGradient(0f, t, 0f, b, Ui.tint(fill, 255), Color.argb(255, max(0, Color.red(fill) - 3), max(0, Color.green(fill) - 8), max(0, Color.blue(fill) - 10)), Shader.TileMode.CLAMP)
         c.drawPath(path, p)
@@ -44,12 +42,11 @@ class PanelBg(private val fill: Int, private val stroke: Int, private val cut: F
         p.style = Paint.Style.STROKE; p.strokeWidth = 2f; p.color = Ui.tint(stroke, 150)
         c.drawPath(path, p)
         if (marks) {
-            p.strokeWidth = 4f; p.color = stroke; p.strokeCap = Paint.Cap.SQUARE
-            val m = 26f
-            c.drawLine(l + cut, t, l + cut + m, t, p); c.drawLine(l, t + cut, l, t + cut + m, p)
-            c.drawLine(rr, b - cut, rr, b - cut - m, p); c.drawLine(rr - cut, b, rr - cut - m, b, p)
-            c.drawLine(rr, t, rr - m, t, p); c.drawLine(rr, t, rr, t + m, p)
-            c.drawLine(l, b, l + m, b, p); c.drawLine(l, b, l, b - m, p)
+            // soft bright arcs on two opposite rounded corners
+            p.strokeWidth = 4f; p.color = stroke; p.strokeCap = Paint.Cap.ROUND
+            val d = cut * 2
+            c.drawArc(RectF(l, t, l + d, t + d), 180f, 90f, false, p)
+            c.drawArc(RectF(rr - d, b - d, rr, b), 0f, 90f, false, p)
         }
     }
     override fun setAlpha(a: Int) {}
@@ -94,6 +91,22 @@ class LinesView(c: Context, private val colors: IntArray) : View(c) {
             p.color = colors[i]; p.strokeWidth = 2.6f; cv.drawPath(path, p)
             dot.color = colors[i]
             cv.drawCircle(0f, y, 5f, dot); cv.drawCircle(w * 0.28f, y, 4f, dot); cv.drawCircle(w * 0.62f, ty, 4f, dot)
+            // data flowing along the line: moving dashes + a glowing comet pulse
+            val t = (System.currentTimeMillis() % 100000L) / 1000f
+            val pm = PathMeasure(path, false); val len = pm.length
+            p.pathEffect = DashPathEffect(floatArrayOf(7f, 15f), -t * 40f)
+            p.color = Color.argb(200, 255, 255, 255); p.strokeWidth = 1.4f; cv.drawPath(path, p)
+            p.pathEffect = null
+            val pos = FloatArray(2)
+            val ph = ((t * 0.55f + i * 0.23f) % 1f)
+            for (k in 0..6) {
+                val f = (ph - k * 0.012f).coerceAtLeast(0f)
+                pm.getPosTan(len * f, pos, null)
+                dot.color = Ui.tint(Color.WHITE, (230 - k * 32).coerceAtLeast(0))
+                cv.drawCircle(pos[0], pos[1], (4.2f - k * 0.45f).coerceAtLeast(1f), dot)
+            }
+            pm.getPosTan(len * ph, pos, null)
+            dot.color = Ui.tint(colors[i], 90); cv.drawCircle(pos[0], pos[1], 9f, dot)
         }
         dot.color = Ui.tint(Ui.CYAN, 60); cv.drawCircle(w, h / 2f, 13f, dot)
         dot.color = Ui.CYAN; cv.drawCircle(w, h / 2f, 6f, dot)
@@ -107,7 +120,7 @@ class NodeView(c: Context, private val label: String, private val color: Int, pr
     override fun onDraw(cv: Canvas) {
         val w = width.toFloat(); val h = height.toFloat()
         val cut = h * 0.28f
-        val path = Path().apply { moveTo(0f, 0f); lineTo(w - cut, 0f); lineTo(w, cut); lineTo(w, h - cut); lineTo(w - cut, h); lineTo(0f, h); close() }
+        val path = Path().apply { addRoundRect(RectF(1f, 1f, w - 1f, h - 1f), cut, cut, Path.Direction.CW) }
         p.style = Paint.Style.FILL
         p.shader = LinearGradient(0f, 0f, w, 0f, Ui.tint(color, 70), Ui.tint(color, 18), Shader.TileMode.CLAMP)
         cv.drawPath(path, p); p.shader = null

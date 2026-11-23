@@ -52,7 +52,7 @@ class MainActivity : Activity() {
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(LogoView(this), lp(d(26), d(26)))
         head.addView(TextView(this).apply { text = "JARVIS"; textSize = 14f; typeface = Ui.MONO; setTextColor(Ui.TEXT); letterSpacing = 0.22f; setPadding(d(8), 0, 0, 0) })
-        head.addView(TextView(this).apply { text = "v48"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.DIM); setPadding(d(8), d(3), 0, 0) })
+        head.addView(TextView(this).apply { text = "v51"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.DIM); setPadding(d(8), d(3), 0, 0) })
         head.addView(View(this), lp(0, 1, 1f))
         statusView = TextView(this).apply { textSize = 9.5f; typeface = Ui.MONO; letterSpacing = 0.1f; setPadding(d(10), d(3), d(10), d(3)) }
         head.addView(statusView)
@@ -106,7 +106,6 @@ class MainActivity : Activity() {
         world.addView(TextView(this).apply { text = "Picked from your memories, found on the web today."; textSize = 10f; setTextColor(Ui.DIM) })
         worldBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         world.addView(worldBox, lp(-1, -2).apply { topMargin = d(10) })
-        col.addView(world, lp(-1, -2).apply { topMargin = d(12) })
 
         // ---- voice / log panel
         val voice = LinearLayout(this).apply {
@@ -149,6 +148,7 @@ class MainActivity : Activity() {
         bar.addView(input, lp(0, -2, 1f)); bar.addView(send, lp(d(28), d(28)).apply { setMargins(d(4), d(4), d(2), d(4)) })
         voice.addView(bar, lp(-1, -2).apply { topMargin = d(6) })
         col.addView(voice, lp(-1, -2).apply { topMargin = d(12) })
+        col.addView(world, lp(-1, -2).apply { topMargin = d(12) })
 
         setContentView(ScrollView(this).apply {
             background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.rgb(3, 8, 14), Color.rgb(7, 18, 30)))

@@ -23,25 +23,29 @@ object Overlay {
         var label = ""; var state = "idle"
         override fun onDraw(cv: Canvas) {
             val w = width.toFloat(); val hh = height.toFloat(); val t = System.currentTimeMillis() / 1000.0
-            p.style = Paint.Style.FILL; p.color = Color.argb(235, 5, 12, 20)
+            val cy = hh / 2
+            p.style = Paint.Style.FILL; p.color = Color.BLACK
             cv.drawRoundRect(RectF(0f, 0f, w, hh), hh / 2, hh / 2, p)
-            p.style = Paint.Style.STROKE; p.strokeWidth = 1.2f * d; p.color = Color.argb(150, 60, 240, 224)
+            p.style = Paint.Style.STROKE; p.strokeWidth = 1f * d; p.color = Color.argb(70, 60, 240, 224)
             cv.drawRoundRect(RectF(d, d, w - d, hh - d), hh / 2, hh / 2, p)
-            // mini orb
-            val cx = hh / 2; val cy = hh / 2; val pulse = if (state == "listening") 1f + 0.08f * sin(t * 6).toFloat() else 1f
-            val r = hh * 0.30f * pulse
+            // left of camera hole: orb + short label (hole sits in the middle gap)
+            val gap = 22 * d
+            val cx = w / 2 - gap - 8 * d - 60 * d
+            val pulse = if (state == "listening") 1f + 0.12f * sin(t * 6).toFloat() else 1f
+            val r = hh * 0.22f * pulse
             p.style = Paint.Style.FILL
-            p.shader = RadialGradient(cx - r * 0.3f, cy - r * 0.3f, r * 1.4f, intArrayOf(Color.rgb(156, 255, 244), Color.rgb(34, 214, 200), Color.rgb(6, 50, 60)), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+            p.shader = RadialGradient(cx - r * 0.3f, cy - r * 0.3f, r * 1.5f, intArrayOf(Color.rgb(156, 255, 244), Color.rgb(34, 214, 200), Color.rgb(6, 50, 60)), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
             cv.drawCircle(cx, cy, r, p); p.shader = null
-            p.color = Color.WHITE; p.textSize = 14f * d; p.typeface = Typeface.DEFAULT_BOLD
-            cv.drawText(label, hh + 4 * d, cy + 5 * d, p)
-            // right side: bars
-            val bx = w - 26 * d
+            p.color = Color.WHITE; p.textSize = 11.5f * d; p.typeface = Typeface.DEFAULT_BOLD; p.textAlign = Paint.Align.LEFT
+            cv.drawText(label, cx + r + 6 * d, cy + 4 * d, p)
+            // right of camera hole: live bars
+            val bx = w / 2 + gap + 14 * d
             p.color = Color.rgb(60, 240, 224)
-            for (i in 0..3) {
-                val amp = when (state) { "speaking" -> 0.35 + 0.35 * sin(t * 9 + i * 1.3); "listening" -> 0.2 + Viz.level * 0.8; else -> 0.2 + 0.1 * sin(t * 3 + i) }
-                val bh = (hh * 0.5f * amp.toFloat()).coerceAtLeast(2 * d)
-                cv.drawRoundRect(RectF(bx + i * 5 * d, cy - bh / 2, bx + i * 5 * d + 3 * d, cy + bh / 2), 2 * d, 2 * d, p)
+            for (i in 0..4) {
+                val amp = when (state) { "speaking" -> 0.5 + 0.45 * sin(t * 9 + i * 1.3); "listening" -> 0.25 + Viz.level * 0.75; else -> 0.3 + 0.15 * sin(t * 3 + i) }
+                val bh = (hh * 0.55f * amp.toFloat()).coerceAtLeast(3 * d)
+                val x = bx + i * 6 * d
+                cv.drawRoundRect(RectF(x, cy - bh / 2, x + 3 * d, cy + bh / 2), 2 * d, 2 * d, p)
             }
             postInvalidateOnAnimation()
         }
@@ -63,7 +67,7 @@ object Overlay {
         val st = Viz.state
         val want = !appVisible && (st == "listening" || st == "thinking" || st == "speaking") && Settings.canDrawOverlays(c)
         if (!want) { hide(c); return }
-        val label = when (st) { "listening" -> "Listening..."; "thinking" -> "Jarvis is thinking"; else -> "Jarvis is speaking" }
+        val label = when (st) { "listening" -> "Listening"; "thinking" -> "Thinking"; else -> "Speaking" }
         if (view == null) show(c)
         view?.let { it.label = label; it.state = st }
     }
@@ -71,12 +75,12 @@ object Overlay {
     private fun show(c: Context) {
         val d = c.resources.displayMetrics.density
         val v = PillView(c)
-        val lp = WindowManager.LayoutParams((250 * d).toInt(), (44 * d).toInt(),
+        val lp = WindowManager.LayoutParams((240 * d).toInt(), (38 * d).toInt(),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT)
         lp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-        lp.y = (36 * d).toInt()
+        lp.y = (10 * d).toInt()
         try { (c.getSystemService(Context.WINDOW_SERVICE) as WindowManager).addView(v, lp); view = v } catch (e: Exception) { Logx.add("Overlay fail: ${e.message}") }
     }
 

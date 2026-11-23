@@ -196,13 +196,15 @@ object Tools {
             if (a.contains("spot")) {
                 val i = Intent("android.media.action.MEDIA_PLAY_FROM_SEARCH").setPackage("com.spotify.music")
                     .putExtra("android.intent.extra.focus", "vnd.android.cursor.item/*").putExtra("query", query)
+                JarvisAccessibility.armPlay("com.spotify.music")
                 s.launch(i)
-                return "Spotify par '$query' chala diya (agar play na ho to bas search khula hoga)"
+                return "Spotify par '$query' chalane ki koshish ki. Agar na bajey to user ko batao ki Spotify mein login/Premium check kare"
             }
             val pkg = if (a.contains("music")) "com.google.android.apps.youtube.music" else "com.google.android.youtube"
             val url = if (a.contains("music")) "https://music.youtube.com/search?q=$q" else "https://www.youtube.com/results?search_query=$q"
+            if (JarvisAccessibility.instance != null) JarvisAccessibility.armPlay(pkg)
             s.launch(Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(pkg))
-            return "'$query' ka search khol diya, user ko result se chunna padega"
+            return if (JarvisAccessibility.instance != null) "'$query' search kholkar pehla result chalane ki koshish ki" else "'$query' ka search khol diya, par Accessibility off hai isliye khud play nahi hoga"
         } catch (e: Exception) {
             return "Wo app nahi mila ya khul nahi paya"
         }
