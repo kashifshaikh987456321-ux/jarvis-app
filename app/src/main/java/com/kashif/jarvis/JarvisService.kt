@@ -72,6 +72,7 @@ class JarvisService : Service() {
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
         if (i == null) Logx.add("Android restarted Jarvis (the system had stopped it)")
         inst = this
+        Overlay.start(applicationContext)
         CrashLog.install(this)
         if (i?.getBooleanExtra("manual", false) == true && System.currentTimeMillis() - i.getLongExtra("t", 0L) < 8000L) manualStart = true
         if (i?.action == "ENROLL") {
@@ -766,6 +767,7 @@ class JarvisService : Service() {
     }
 
     override fun onDestroy() {
+        Overlay.hide(applicationContext)
         inst = null
         running = false
         getSharedPreferences("jarvis", MODE_PRIVATE).edit().putLong("last_stop", System.currentTimeMillis()).apply()

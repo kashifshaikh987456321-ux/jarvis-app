@@ -47,6 +47,11 @@ object Tools {
         .put(fn("search_memory", "Pichli baat-cheet mein dhundo: user ne kal/pehle kya poocha ya bola tha. Date YYYY-MM-DD mein do (aaj ki tareekh system mein hai), ya keyword do, ya dono.", mapOf("date" to "YYYY-MM-DD (optional)", "query" to "keyword (optional)"), emptyList()))
         .put(fn("learn_skill", "Nayi skill seekho: ek naam dekar bar-bar aane wala kaam shortcut bana lo, jo maujooda tools se hota hai. Jab user kahe 'ye seekh lo' ya 'jab main X bolu to Y karna'.", mapOf("name" to "Skill ka chhota naam", "when" to "Kab/kaun se shabdon par use ho", "how" to "Kya kya karna hai, tools ke naam ke saath, Hinglish mein"), listOf("name", "when", "how")))
         .put(fn("look_camera", "Phone ke camera se photo lekar dekho ki kya dikh raha hai (user ko ya saamne ki cheez).", mapOf("which" to "front (user ki taraf) ya back (peeche ka camera)", "question" to "User ka sawal photo ke baare mein (optional)"), emptyList()))
+        .put(fn("media_control", "Chal rahe music/video ko control karo (kisi bhi app mein): play, pause, next, previous.", mapOf("action" to "play, pause, next ya previous"), listOf("action")))
+        .put(fn("play_music", "YouTube, YouTube Music ya Spotify par gaana/video dhundh kar kholo.", mapOf("app" to "youtube, youtube music ya spotify", "query" to "Gaane ya video ka naam / artist"), listOf("app", "query")))
+        .put(fn("open_instagram", "Instagram kholo, chaho to kisi username ki profile.", mapOf("username" to "Username (optional)"), emptyList()))
+        .put(fn("save_file", "Phone ki Documents/Jarvis folder mein text file save karo (notes, list, kuch bhi likha hua).", mapOf("filename" to "File ka naam, jaise notes.txt", "content" to "File mein kya likhna hai"), listOf("filename", "content")))
+        .put(fn("export_my_data", "Jarvis ka saara data (yaad ki hui baatein, skills, haal ki baat-cheet) ek file mein save karo, Documents/Jarvis folder mein.", mapOf("filename" to "File ka naam (optional)"), emptyList()))
         .put(fn("forget_skill", "Seekhi hui skill hata do.", mapOf("name" to "Skill ka naam"), listOf("name")))
 
     fun run(name: String, a: JSONObject, s: JarvisService): String {
@@ -57,6 +62,16 @@ object Tools {
             "search_memory" -> Memory.search(a.optString("date"), a.optString("query"))
             "learn_skill" -> Memory.addSkill(a.optString("name"), a.optString("when"), a.optString("how"), false).also { Memory.takeUntoldDiary() }
             "forget_skill" -> Memory.deleteSkill(a.optString("name"))
+            "media_control" -> mediaControl(a.optString("action"), s)
+            "play_music" -> playMusic(a.optString("app"), a.optString("query"), s)
+            "open_instagram" -> {
+                val u = a.optString("username").trim().removePrefix("@")
+                try { s.launch(Intent(Intent.ACTION_VIEW, Uri.parse(if (u.isEmpty()) "instagram://app" else "instagram://user?username=$u")).setPackage("com.instagram.android")); "Instagram khul gaya" }
+                catch (e: Exception) { "Instagram app nahi mila" }
+            }
+            "save_file" -> saveFile(a.optString("filename"), a.optString("content"), s)
+            "export_my_data" -> saveFile(a.optString("filename").ifBlank { "Jarvis_data_" + Memory.today() + ".txt" },
+                "JARVIS DATA (" + Memory.today() + ")\n\nYAAD KI HUI BAATEIN\n" + Memory.dumpFacts() + "\n\nSKILLS\n" + Memory.dumpSkills() + "\n\nHAAL KI BAAT-CHEET\n" + Memory.dumpRecent(), s)
             "look_camera" -> {
                 val key = s.getSharedPreferences("jarvis", Context.MODE_PRIVATE).getString("key", "") ?: ""
                 val jpg = Cam.snap(s, a.optString("which").lowercase().startsWith("f"))
@@ -159,6 +174,49 @@ object Tools {
             "${wmo(c.getInt("weather_code"))}, humidity ${c.getInt("relative_humidity_2m")}%, hawa ${c.getDouble("wind_speed_10m")} km/h. " +
             "Aaj max ${d.getJSONArray("temperature_2m_max").getDouble(0)}°C, min ${d.getJSONArray("temperature_2m_min").getDouble(0)}°C, " +
             "baarish ka chance ${d.getJSONArray("precipitation_probability_max").getInt(0)}%"
+    }
+
+    private fun mediaControl(act: String, s: JarvisService): String {
+        val code = when (act.lowercase().trim()) {
+            "play" -> android.view.KeyEvent.KEYCODE_MEDIA_PLAY
+            "pause", "stop" -> android.view.KeyEvent.KEYCODE_MEDIA_PAUSE
+            "next" -> android.view.KeyEvent.KEYCODE_MEDIA_NEXT
+            "previous", "prev" -> android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS
+            else -> return "Ye action samajh nahi aaya (play/pause/next/previous)"
+        }
+        val am = s.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+        am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, code))
+        am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, code))
+        return "Ho gaya: $act"
+    }
+
+    private fun playMusic(app: String, query: String, s: JarvisService): String {
+        val a = app.lowercase(); val q = Uri.encode(query)
+        try {
+            if (a.contains("spot")) {
+                val i = Intent("android.media.action.MEDIA_PLAY_FROM_SEARCH").setPackage("com.spotify.music")
+                    .putExtra("android.intent.extra.focus", "vnd.android.cursor.item/*").putExtra("query", query)
+                s.launch(i)
+                return "Spotify par '$query' chala diya (agar play na ho to bas search khula hoga)"
+            }
+            val pkg = if (a.contains("music")) "com.google.android.apps.youtube.music" else "com.google.android.youtube"
+            val url = if (a.contains("music")) "https://music.youtube.com/search?q=$q" else "https://www.youtube.com/results?search_query=$q"
+            s.launch(Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(pkg))
+            return "'$query' ka search khol diya, user ko result se chunna padega"
+        } catch (e: Exception) {
+            return "Wo app nahi mila ya khul nahi paya"
+        }
+    }
+
+    private fun saveFile(name: String, content: String, s: JarvisService): String {
+        val clean = name.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "jarvis_note.txt" }
+        var dir = java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOCUMENTS), "Jarvis")
+        try { dir.mkdirs(); java.io.File(dir, clean).writeText(content) ; return "File save ho gayi: Documents/Jarvis/$clean" }
+        catch (e: Exception) {
+            dir = java.io.File(s.getExternalFilesDir(null), "Jarvis"); dir.mkdirs()
+            java.io.File(dir, clean).writeText(content)
+            return "Documents mein permission nahi thi, app ke folder mein save ki: Android/data/com.kashif.jarvis/files/Jarvis/$clean"
+        }
     }
 
     private fun openApp(app: String, s: JarvisService): String {
