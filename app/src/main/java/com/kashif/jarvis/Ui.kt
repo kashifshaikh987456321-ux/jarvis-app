@@ -94,11 +94,11 @@ class LinesView(c: Context, private val colors: IntArray) : View(c) {
             // data flowing along the line: moving dashes + a glowing comet pulse
             val t = (System.currentTimeMillis() % 100000L) / 1000f
             val pm = PathMeasure(path, false); val len = pm.length
-            p.pathEffect = DashPathEffect(floatArrayOf(7f, 15f), -t * 40f)
+            p.pathEffect = DashPathEffect(floatArrayOf(7f, 15f), -t * 12f)
             p.color = Color.argb(200, 255, 255, 255); p.strokeWidth = 1.4f; cv.drawPath(path, p)
             p.pathEffect = null
             val pos = FloatArray(2)
-            val ph = ((t * 0.55f + i * 0.23f) % 1f)
+            val ph = ((t * 0.16f + i * 0.23f) % 1f)
             for (k in 0..6) {
                 val f = (ph - k * 0.012f).coerceAtLeast(0f)
                 pm.getPosTan(len * f, pos, null)
@@ -122,25 +122,39 @@ class NodeView(c: Context, private val label: String, private val color: Int, pr
         val cut = h * 0.28f
         val path = Path().apply { addRoundRect(RectF(1f, 1f, w - 1f, h - 1f), cut, cut, Path.Direction.CW) }
         p.style = Paint.Style.FILL
-        p.shader = LinearGradient(0f, 0f, w, 0f, Ui.tint(color, 70), Ui.tint(color, 18), Shader.TileMode.CLAMP)
+        p.shader = LinearGradient(0f, 0f, w, 0f, Ui.tint(color, 120), Ui.tint(color, 30), Shader.TileMode.CLAMP)
         cv.drawPath(path, p); p.shader = null
-        p.style = Paint.Style.STROKE; p.strokeWidth = 2f; p.color = Ui.tint(color, 170); cv.drawPath(path, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 6f; p.color = Ui.tint(color, 40); cv.drawPath(path, p)
+        p.strokeWidth = 2.4f; p.color = Ui.tint(color, 220); cv.drawPath(path, p)
         // icon box
         val s = h * 0.56f; val ix = h * 0.18f; val iy = (h - s) / 2f
-        p.strokeWidth = 2f; p.color = Ui.tint(color, 200)
-        cv.drawRoundRect(RectF(ix, iy, ix + s, iy + s), 8f, 8f, p)
+        p.style = Paint.Style.FILL; p.color = Ui.tint(color, 55)
+        cv.drawRoundRect(RectF(ix, iy, ix + s, iy + s), 12f, 12f, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 2.6f; p.color = Ui.tint(color, 230)
+        cv.drawRoundRect(RectF(ix, iy, ix + s, iy + s), 12f, 12f, p)
         val cx = ix + s / 2; val cy = iy + s / 2; val u = s / 2
         p.strokeWidth = 2.4f; p.color = color; p.strokeCap = Paint.Cap.ROUND
-        p.strokeWidth = (h * 0.026f).coerceAtLeast(2f); p.strokeJoin = Paint.Join.ROUND
+        p.strokeWidth = (h * 0.036f).coerceAtLeast(2.6f); p.strokeJoin = Paint.Join.ROUND
         val k = u * 0.82f
         when (kind) {
-            0 -> { // memory: neural network
-                val nx = floatArrayOf(-0.62f, 0.62f, -0.70f, 0.70f, 0f)
-                val ny = floatArrayOf(-0.52f, -0.52f, 0.30f, 0.30f, 0.72f)
-                for (i in nx.indices) cv.drawLine(cx, cy, cx + nx[i] * k, cy + ny[i] * k, p)
-                for (i in nx.indices) cv.drawCircle(cx + nx[i] * k, cy + ny[i] * k, k * 0.13f, p)
-                p.style = Paint.Style.FILL; cv.drawCircle(cx, cy, k * 0.2f, p); p.style = Paint.Style.STROKE
-                cv.drawCircle(cx, cy, k * 0.34f, p)
+            0 -> { // memory: brain
+                val lb = Path().apply {
+                    moveTo(cx - 0.05f * k, cy - 0.72f * k)
+                    cubicTo(cx - 0.50f * k, cy - 0.98f * k, cx - 0.98f * k, cy - 0.45f * k, cx - 0.80f * k, cy - 0.08f * k)
+                    cubicTo(cx - 1.06f * k, cy + 0.22f * k, cx - 0.82f * k, cy + 0.66f * k, cx - 0.42f * k, cy + 0.58f * k)
+                    cubicTo(cx - 0.32f * k, cy + 0.88f * k, cx - 0.05f * k, cy + 0.82f * k, cx - 0.05f * k, cy + 0.60f * k)
+                    close() }
+                val rb = Path().apply {
+                    moveTo(cx + 0.05f * k, cy - 0.72f * k)
+                    cubicTo(cx + 0.50f * k, cy - 0.98f * k, cx + 0.98f * k, cy - 0.45f * k, cx + 0.80f * k, cy - 0.08f * k)
+                    cubicTo(cx + 1.06f * k, cy + 0.22f * k, cx + 0.82f * k, cy + 0.66f * k, cx + 0.42f * k, cy + 0.58f * k)
+                    cubicTo(cx + 0.32f * k, cy + 0.88f * k, cx + 0.05f * k, cy + 0.82f * k, cx + 0.05f * k, cy + 0.60f * k)
+                    close() }
+                cv.drawPath(lb, p); cv.drawPath(rb, p)
+                cv.drawArc(RectF(cx - 0.62f * k, cy - 0.40f * k, cx - 0.22f * k, cy), 200f, 220f, false, p)
+                cv.drawArc(RectF(cx + 0.22f * k, cy - 0.40f * k, cx + 0.62f * k, cy), 120f, 220f, false, p)
+                cv.drawArc(RectF(cx - 0.62f * k, cy + 0.05f * k, cx - 0.22f * k, cy + 0.42f * k), 200f, 200f, false, p)
+                cv.drawArc(RectF(cx + 0.22f * k, cy + 0.05f * k, cx + 0.62f * k, cy + 0.42f * k), 140f, 200f, false, p)
             }
             1 -> { // skills: open book with text lines
                 val l = Path().apply { moveTo(cx, cy - 0.30f * k); quadTo(cx - 0.40f * k, cy - 0.62f * k, cx - 0.86f * k, cy - 0.46f * k); lineTo(cx - 0.86f * k, cy + 0.50f * k); quadTo(cx - 0.40f * k, cy + 0.34f * k, cx, cy + 0.66f * k) }
@@ -171,7 +185,7 @@ class NodeView(c: Context, private val label: String, private val color: Int, pr
                 g.close(); cv.drawPath(g, p); cv.drawCircle(cx, cy, k * 0.26f, p)
             }
         }
-        p.style = Paint.Style.FILL; p.color = Ui.TEXT; p.typeface = Ui.MONO; p.textSize = h * 0.29f; p.letterSpacing = 0.12f
+        p.style = Paint.Style.FILL; p.color = Ui.TEXT; p.typeface = Typeface.create(Ui.MONO, Typeface.BOLD); p.textSize = h * 0.29f; p.letterSpacing = 0.12f
         cv.drawText(label, ix + s + h * 0.2f, h / 2f + p.textSize * 0.35f, p)
         p.letterSpacing = 0f
     }
