@@ -21,6 +21,15 @@ jobs:
           unzip -q m.zip
           mv vosk-model-small-en-us-0.15 app/src/main/assets/model
           cat /proc/sys/kernel/random/uuid > app/src/main/assets/model/uuid
+      - name: Download speaker model (meri awaaz pehchan)
+        run: |
+          mkdir -p app/src/main/assets
+          if curl -fL -o spk.zip https://alphacephei.com/vosk/models/vosk-model-spk-0.4.zip && unzip -q spk.zip; then
+            mv vosk-model-spk-0.4 app/src/main/assets/spk
+            cat /proc/sys/kernel/random/uuid > app/src/main/assets/spk/uuid
+          else
+            echo "speaker model download fail, awaaz-pehchan band rahegi"
+          fi
       - name: Build
         run: gradle :app:assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4

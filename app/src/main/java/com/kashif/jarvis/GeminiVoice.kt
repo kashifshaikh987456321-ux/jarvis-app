@@ -39,7 +39,7 @@ object GeminiVoice {
 
     private const val MODEL = "gemini-2.5-flash-preview-tts"
     val FEMALE = listOf("Leda", "Zephyr", "Gacrux")
-    val MALE = listOf("Algieba", "Iapetus", "Umbriel", "Sadachbia", "Achird", "Algenib", "Enceladus", "Zubenelgenubi")
+    val MALE = listOf("Algieba", "Sadachbia")
 
     /** bolne mein jo spellings aati hain (lowercase) */
     val ALIASES: Map<String, List<String>> = mapOf(
@@ -104,7 +104,7 @@ object GeminiVoice {
             val f = File(ctx.cacheDir, "v_" + sha(voice + text) + ".pcm")
             var pcm: ByteArray? = if (f.exists()) f.readBytes() else null
             if (pcm == null) {
-                if (!reserve(ctx, wait)) { Logx.add("Gemini awaaz: limit/gap, phone ki awaaz"); return false }
+                if (!reserve(ctx, wait)) { Logx.add("Gemini voice: limit or gap, using phone voice"); return false }
                 pcm = fetch(ctx, key, text, voice, gender) ?: return false
                 f.writeBytes(pcm)
             }
@@ -112,7 +112,7 @@ object GeminiVoice {
             play(pcm)
             true
         } catch (e: Exception) {
-            Logx.add("Gemini awaaz fail: ${e.javaClass.simpleName}")
+            Logx.add("Gemini voice fail: ${e.javaClass.simpleName}")
             false
         }
     }
@@ -131,11 +131,11 @@ object GeminiVoice {
         c.outputStream.use { it.write(body.toString().toByteArray()) }
         val code = c.responseCode
         val resp = (if (code in 200..299) c.inputStream else c.errorStream).bufferedReader().readText()
-        if (code == 429) { markExhausted(ctx); Logx.add("Gemini awaaz 429: limit khatam"); return null }
-        if (code !in 200..299) { Logx.add("Gemini awaaz HTTP $code"); return null }
+        if (code == 429) { markExhausted(ctx); Logx.add("Gemini voice 429: limit reached"); return null }
+        if (code !in 200..299) { Logx.add("Gemini voice HTTP $code"); return null }
         val data = JSONObject(resp).optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")
             ?.optJSONArray("parts")?.optJSONObject(0)?.optJSONObject("inlineData")?.optString("data")
-        if (data.isNullOrBlank()) { Logx.add("Gemini awaaz: audio nahi mila"); return null }
+        if (data.isNullOrBlank()) { Logx.add("Gemini voice: audio not found"); return null }
         return Base64.decode(data, Base64.DEFAULT)
     }
 

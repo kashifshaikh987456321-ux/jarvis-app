@@ -42,10 +42,27 @@ object Tools {
         .put(fn("get_weather", "Mausam batao. city khali chhodo to user ki current location ka.", mapOf("city" to "Sheher ka naam (optional)"), emptyList()))
         .put(fn("read_notifications", "Phone ke haal ke notifications / messages padho.", emptyMap(), emptyList()))
         .put(fn("get_datetime", "Abhi ki tareekh aur samay batao.", emptyMap(), emptyList()))
+        .put(fn("remember", "Kashif ke baare mein koi pakki, kaam ki baat hamesha ke liye yaad rakho (naam, pasand, rishte, routine, plan). Jab wo kuch aisa bataye ya bole 'yaad rakhna' to bulao.", mapOf("fact" to "Ek chhota saaf vakya, jaise 'Kashif ko chai pasand hai'"), listOf("fact")))
+        .put(fn("forget", "Koi yaad ki hui baat bhula do (jab user bhulane ko kahe).", mapOf("topic" to "Us baat ka keyword"), listOf("topic")))
+        .put(fn("search_memory", "Pichli baat-cheet mein dhundo: user ne kal/pehle kya poocha ya bola tha. Date YYYY-MM-DD mein do (aaj ki tareekh system mein hai), ya keyword do, ya dono.", mapOf("date" to "YYYY-MM-DD (optional)", "query" to "keyword (optional)"), emptyList()))
+        .put(fn("learn_skill", "Nayi skill seekho: ek naam dekar bar-bar aane wala kaam shortcut bana lo, jo maujooda tools se hota hai. Jab user kahe 'ye seekh lo' ya 'jab main X bolu to Y karna'.", mapOf("name" to "Skill ka chhota naam", "when" to "Kab/kaun se shabdon par use ho", "how" to "Kya kya karna hai, tools ke naam ke saath, Hinglish mein"), listOf("name", "when", "how")))
+        .put(fn("look_camera", "Phone ke camera se photo lekar dekho ki kya dikh raha hai (user ko ya saamne ki cheez).", mapOf("which" to "front (user ki taraf) ya back (peeche ka camera)", "question" to "User ka sawal photo ke baare mein (optional)"), emptyList()))
+        .put(fn("forget_skill", "Seekhi hui skill hata do.", mapOf("name" to "Skill ka naam"), listOf("name")))
 
     fun run(name: String, a: JSONObject, s: JarvisService): String {
     return try {
         when (name) {
+            "remember" -> Memory.addFact(a.optString("fact"))
+            "forget" -> Memory.forgetFact(a.optString("topic"))
+            "search_memory" -> Memory.search(a.optString("date"), a.optString("query"))
+            "learn_skill" -> Memory.addSkill(a.optString("name"), a.optString("when"), a.optString("how"), false).also { Memory.takeUntoldDiary() }
+            "forget_skill" -> Memory.deleteSkill(a.optString("name"))
+            "look_camera" -> {
+                val key = s.getSharedPreferences("jarvis", Context.MODE_PRIVATE).getString("key", "") ?: ""
+                val jpg = Cam.snap(s, a.optString("which").lowercase().startsWith("f"))
+                if (jpg == null || jpg.isEmpty()) "Camera se photo nahi mil payi (permission ya camera busy). User ko batao."
+                else Gemini.vision(key, jpg, a.optString("question")).ifBlank { "Photo se kuch samajh nahi aaya." }
+            }
             "get_datetime" -> SimpleDateFormat("EEEE, d MMMM yyyy, hh:mm a", Locale("en", "IN")).format(Date())
             "get_weather" -> weather(a.optString("city"), s)
             "read_notifications" -> JarvisNotifications.text()
@@ -127,7 +144,7 @@ object Tools {
             if (l != null) {
                 lat = l.first; lon = l.second
             } else {
-                Logx.add("GPS location nahi mili, IP se try kar raha hoon")
+                Logx.add("GPS location not found, trying IP")
                 val ip = http("https://ipwho.is/")
                 if (!ip.optBoolean("success", false)) return "Location nahi mili"
                 lat = ip.getDouble("latitude"); lon = ip.getDouble("longitude")
@@ -215,7 +232,7 @@ object Tools {
         all.firstOrNull { it.first.lowercase().contains(q) }?.let { return Pair(it.first, norm(it.second)) }
         val best = all.minByOrNull { lev(q, it.first.lowercase()) }
         if (best != null && lev(q, best.first.lowercase()) <= maxOf(2, q.length / 3)) return Pair(best.first, norm(best.second))
-        Logx.add("Contact nahi mila: $raw")
+        Logx.add("Contact not found: $raw")
         return null
     }
 

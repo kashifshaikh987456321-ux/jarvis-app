@@ -13,23 +13,28 @@ object Mic {
     private const val SR = 16000
     private const val CHUNK = 1600   // 100 ms
 
-    /** PCM16 mono 16kHz, ya None agar kuch bola hi nahi gaya. */
-    fun record(maxMs: Int = 15000, waitMs: Int = 7000, endSilenceMs: Int = 1300): ByteArray? {
+    /** PCM16 mono 16kHz, ya null agar kuch bola hi nahi gaya. road=true: shor wali jagah, zyada sakht. */
+    fun record(maxMs: Int = 20000, waitMs: Int = 7000, endSilenceMs: Int = 2000, road: Boolean = true): ByteArray? {
         val minBuf = AudioRecord.getMinBufferSize(SR, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val rec = try {
             AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, SR, AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuf, SR))
         } catch (e: Exception) { Logx.add("Mic error: ${e.javaClass.simpleName}"); return null }
         if (rec.state != AudioRecord.STATE_INITIALIZED) { rec.release(); Logx.add("Mic init fail"); return null }
+        var ns: NoiseSuppressor? = null
+        try { if (NoiseSuppressor.isAvailable()) { ns = NoiseSuppressor.create(rec.audioSessionId); ns?.enabled = true } } catch (e: Exception) {}
 
         val out = ByteArrayOutputStream()
-        val ring = ArrayDeque<ByteArray>()      // thoda pehle ka hissa, taaki shuruaat na kate
+        val ring = ArrayDeque<ByteArray>()
         val buf = ShortArray(CHUNK)
         var started = false
         var loud = 0
+        var loudSum = 0.0
+        var loudRun = 0
         var silentMs = 0
-        var ambient = 0.0
-        var n = 0
+        var noise = -1.0           // aas-paas ka shor (dheere dheere seekhta rehta hai)
+        val mult = if (road) 2.8 else 2.4
+        val floor = if (road) 600.0 else 500.0
         val t0 = System.currentTimeMillis()
         try {
             rec.startRecording()
@@ -39,20 +44,27 @@ object Mic {
                 var sum = 0.0
                 for (i in 0 until got) sum += buf[i].toDouble() * buf[i]
                 val rms = sqrt(sum / got)
+                Viz.mic(rms)
                 val bytes = ByteArray(got * 2)
                 for (i in 0 until got) { bytes[i * 2] = (buf[i].toInt() and 0xff).toByte(); bytes[i * 2 + 1] = (buf[i].toInt() shr 8).toByte() }
 
-                if (n < 3) { ambient = maxOf(ambient, rms); n++ }
-                val thr = maxOf(800.0, ambient * 2.5)
+                val thr = maxOf(floor, (if (noise < 0) 0.0 else noise) * mult)
                 val elapsed = System.currentTimeMillis() - t0
+                val isLoud = rms > thr
+                // shor ka level: sirf shant (bina bole) hisse se seekho
+                if (!started && !isLoud) noise = if (noise < 0) rms else noise * 0.9 + rms * 0.1
 
-                if (rms > thr) {
-                    if (!started) { started = true; ring.forEach { out.write(it) }; ring.clear() }
-                    loud++; silentMs = 0
-                } else if (started) silentMs += 100
+                if (isLoud) {
+                    loudRun++; silentMs = 0
+                    if (!started && loudRun >= 2) { started = true; ring.forEach { out.write(it) }; ring.clear() }
+                    if (started) { loud++; loudSum += rms }
+                } else {
+                    loudRun = 0
+                    if (started && rms < thr * 0.85) silentMs += 100
+                }
 
                 if (started) out.write(bytes)
-                else { ring.addLast(bytes); while (ring.size > 3) ring.removeFirst() }
+                else { ring.addLast(bytes); while (ring.size > 8) ring.removeFirst() }
 
                 if (started && silentMs >= endSilenceMs) break
                 if (started && elapsed > maxMs) break
@@ -62,9 +74,11 @@ object Mic {
             Logx.add("Mic read error: ${e.javaClass.simpleName}")
         } finally {
             try { rec.stop() } catch (e: Exception) {}
-            rec.release()
+            rec.release(); ns?.release()
         }
-        return if (started && loud >= 2) out.toByteArray() else null
+        // door ki / peeche ki dheemi awaaz (doosre log, TV) ko chhodo: tumhari awaaz mic ke paas hoti hai, zyada tez
+        val near = loud > 0 && (loudSum / loud) >= maxOf(floor, (if (noise < 0) 0.0 else noise) * mult) * 1.35
+        return if (started && loud >= 5 && near) out.toByteArray() else null
     }
 
     fun wav(pcm: ByteArray): ByteArray {
@@ -136,18 +150,18 @@ class BargeIn(private val onTrigger: () -> Unit) {
                 if (!triggered) {
                     ring.addLast(bytes); while (ring.size > 8) ring.removeFirst()
                     if (n < 5) { baseline = maxOf(baseline, rms); n++; continue }   // pehle 0.5s: Jarvis ke echo ka level
-                    val thr = maxOf(1800.0, baseline * 2.5)
+                    val thr = maxOf(1600.0, baseline * 2.2)
                     if (rms > thr) loudRun++ else { loudRun = 0; baseline = maxOf(baseline * 0.99, rms) }
                     if (loudRun >= 3) {
                         triggered = true
                         ring.forEach { out.write(it) }; ring.clear()
-                        Logx.add("Beech mein bola")
+                        Logx.add("Interrupted")
                         onTrigger()
                     }
                 } else {
                     out.write(bytes)
                     if (rms > 800.0) { silentMs = 0; loud++ } else silentMs += 100
-                    if (silentMs >= 1300 || out.size() > 16000 * 2 * 15) break
+                    if (silentMs >= 1700 || out.size() > 16000 * 2 * 15) break
                 }
             }
         } catch (e: Exception) {
