@@ -6,6 +6,65 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
+// ── Groq fallback brain ────────────────────────────────────────────────────
+object Groq {
+    private const val BASE = "https://api.groq.com/openai/v1/chat/completions"
+    private val MODELS = listOf("llama-3.1-8b-instant", "llama3-8b-8192", "mixtral-8x7b-32768")
+
+    fun call(key: String, system: String, history: JSONArray, tools: JSONArray): JSONObject? {
+        if (key.isBlank()) return null
+        val msgs = JSONArray()
+        msgs.put(JSONObject().put("role", "system").put("content", system))
+        for (i in 0 until history.length()) {
+            val h = history.getJSONObject(i)
+            val role = h.optString("role")
+            val parts = h.optJSONArray("parts") ?: continue
+            val sb = StringBuilder()
+            for (j in 0 until parts.length()) {
+                val p = parts.getJSONObject(j)
+                if (p.has("text")) sb.append(p.getString("text"))
+                else if (p.has("functionCall")) {
+                    val fc = p.getJSONObject("functionCall")
+                    sb.append("[tool:${fc.optString("name")} args:${fc.optJSONObject("args")}]")
+                } else if (p.has("functionResponse")) {
+                    val fr = p.getJSONObject("functionResponse")
+                    sb.append("[result:${fr.optJSONObject("response")?.optString("result")}]")
+                }
+            }
+            val groqRole = when (role) { "model" -> "assistant"; "user" -> "user"; else -> continue }
+            if (sb.isNotBlank()) msgs.put(JSONObject().put("role", groqRole).put("content", sb.toString()))
+        }
+        for (model in MODELS) {
+            try {
+                val body = JSONObject()
+                    .put("model", model)
+                    .put("messages", msgs)
+                    .put("max_tokens", 300)
+                    .put("temperature", 0.7)
+                val c = URL(BASE).openConnection() as HttpURLConnection
+                c.requestMethod = "POST"; c.connectTimeout = 20000; c.readTimeout = 40000; c.doOutput = true
+                c.setRequestProperty("Content-Type", "application/json")
+                c.setRequestProperty("Authorization", "Bearer $key")
+                c.outputStream.use { it.write(body.toString().toByteArray()) }
+                val code = c.responseCode
+                val text = (if (code in 200..299) c.inputStream else c.errorStream).bufferedReader().readText()
+                if (code in 200..299) {
+                    Logx.add("Groq fallback: $model")
+                    val content = JSONObject(text).optJSONArray("choices")?.optJSONObject(0)
+                        ?.optJSONObject("message")?.optString("content") ?: return null
+                    return JSONObject().put("candidates", JSONArray().put(
+                        JSONObject().put("content", JSONObject()
+                            .put("role", "model")
+                            .put("parts", JSONArray().put(JSONObject().put("text", content))))))
+                }
+                Logx.add("Groq $model HTTP $code")
+                if (code == 429) continue
+            } catch (e: Exception) { Logx.add("Groq error: ${e.javaClass.simpleName}") }
+        }
+        return null
+    }
+}
+
 object Gemini {
     const val MODEL = "gemini-flash-lite-latest"
 

@@ -41,20 +41,35 @@ object GeminiVoice {
     val FEMALE = listOf("Leda", "Zephyr", "Gacrux")
     val MALE = listOf("Algieba", "Sadachbia")
 
+    // Friendly nicknames → actual Gemini voice name
+    // Aria=Leda, Nova=Zephyr, Nora=Gacrux, Alex=Algieba, Sam=Sadachbia
+    val NICKNAMES: Map<String, String> = mapOf(
+        "aria" to "Leda", "ariya" to "Leda", "aaria" to "Leda",
+        "nova" to "Zephyr", "nowa" to "Zephyr", "noha" to "Zephyr",
+        "nora" to "Gacrux", "norah" to "Gacrux", "noora" to "Gacrux",
+        "alex" to "Algieba", "alexa" to "Algieba", "alix" to "Algieba",
+        "sam" to "Sadachbia", "saam" to "Sadachbia", "sama" to "Sadachbia"
+    )
+
     /** bolne mein jo spellings aati hain (lowercase) */
     val ALIASES: Map<String, List<String>> = mapOf(
-        "Leda" to listOf("leda", "lida", "leeda", "लीडा", "लेडा", "लेदा", "लिडा"),
-        "Zephyr" to listOf("zephyr", "zepher", "zefar", "jefar", "ज़ेफ़र", "ज़ेफर", "जेफर", "जेफायर", "ज़ेफ़िर"),
+        "Leda" to listOf("leda", "lida", "leeda", "लीडा", "लेडा", "लेदा", "लिडा",
+                         "aria", "ariya", "aaria"),
+        "Zephyr" to listOf("zephyr", "zepher", "zefar", "jefar", "ज़ेफ़र", "ज़ेफर", "जेफर", "जेफायर", "ज़ेफ़िर",
+                           "nova", "nowa", "noha"),
         "Aoede" to listOf("aoede", "aode", "aoide", "ओडे", "आओडे", "आओइडे", "एओडे", "ओइडे"),
-        "Gacrux" to listOf("gacrux", "gacrus", "gakrux", "गक्रक्स", "गैक्रक्स", "गेक्रक्स", "गाक्रक्स", "गैक्रस"),
+        "Gacrux" to listOf("gacrux", "gacrus", "gakrux", "गक्रक्स", "गैक्रक्स", "गेक्रक्स", "गाक्रक्स", "गैक्रस",
+                           "nora", "norah", "noora"),
         "Puck" to listOf("puck", "puk", "पक", "पुक", "पक्क"),
         "Charon" to listOf("charon", "karon", "charan", "चारोन", "कैरोन", "करोन", "चरोन"),
         "Fenrir" to listOf("fenrir", "fenrer", "फेनरिर", "फेन्रिर", "फेनरीर", "फेनरिल", "फ़ेनरिर"),
         "Orus" to listOf("orus", "orous", "ओरस", "ओरुस", "ऑरस", "ओरेस"),
-        "Algieba" to listOf("algieba", "algiba", "अल्जीबा", "अल्गीबा", "अलजीबा"),
+        "Algieba" to listOf("algieba", "algiba", "अल्जीबा", "अल्गीबा", "अलजीबा",
+                            "alex", "alexa", "alix"),
         "Iapetus" to listOf("iapetus", "iapetas", "इयापेटस", "आइपेटस", "इपेटस", "आयपेटस"),
         "Umbriel" to listOf("umbriel", "umbrial", "उम्ब्रिएल", "अंब्रियल", "उमब्रिएल", "अम्ब्रियल"),
-        "Sadachbia" to listOf("sadachbia", "sadachbiya", "सदाचबिया", "सादाचबिया", "सदाक्बिया"),
+        "Sadachbia" to listOf("sadachbia", "sadachbiya", "सदाचबिया", "सादाचबिया", "सदाक्बिया",
+                              "sam", "saam", "sama"),
         "Achird" to listOf("achird", "akird", "अकर्ड", "अचर्ड", "आचर्ड"),
         "Algenib" to listOf("algenib", "aljenib", "अल्जेनिब", "अल्गेनिब", "अलजेनिब"),
         "Enceladus" to listOf("enceladus", "enselados", "एनसेलाडस", "एनसेलेडस", "एंसेलाडस"),

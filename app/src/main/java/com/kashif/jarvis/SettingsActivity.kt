@@ -17,9 +17,21 @@ class SettingsActivity : Page() {
             setText(prefs.getString("key", ""))
         }
         col.addView(key)
-        btn("Save key") {
+        btn("Save Gemini key") {
             prefs.edit().putString("key", key.text.toString().trim()).apply()
-            Toast.makeText(this, "Saved", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Gemini key saved", Toast.LENGTH_SHORT).show()
+        }
+
+        title("Groq API key (brain fallback)")
+        val groqKey = EditText(this).apply {
+            hint = "Paste your Groq API key here (gsk_...)"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setText(prefs.getString("groq_key", ""))
+        }
+        col.addView(groqKey)
+        btn("Save Groq key") {
+            prefs.edit().putString("groq_key", groqKey.text.toString().trim()).apply()
+            Toast.makeText(this, "Groq key saved", Toast.LENGTH_SHORT).show()
         }
 
         title("Only my voice")

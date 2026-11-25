@@ -219,12 +219,30 @@ class JarvisService : Service() {
         worker.execute {
             try {
                 Logx.add("You: $text")
-                val reply = think(text)
-                if (reply.isNotBlank()) { Memory.log("u", text); Memory.log("j", reply) }
+                // typed input = seedha Jarvis se baat, [IGNORE] override karo
+                var reply = thinkTyped(text)
+                if (reply.isBlank()) reply = "Haan bolo, kya chahiye?"
+                Memory.log("u", text); Memory.log("j", reply)
                 speak(reply)
             } catch (e: Throwable) { Logx.add("Error: ${e.javaClass.simpleName}") }
             finally { busy = false; Viz.state = "idle"; main.postDelayed({ startWake() }, 2500) }
         }
+    }
+
+    /** Typed input ke liye — [IGNORE] nahi maanta, hamesha jawab deta hai */
+    private fun thinkTyped(text: String): String {
+        val reply = think(text)
+        if (reply.isNotBlank()) return reply
+        // [IGNORE] aaya — force simple reply
+        val p = getSharedPreferences("jarvis", MODE_PRIVATE)
+        val key = p.getString("key", "") ?: ""
+        val groqKey = p.getString("groq_key", "") ?: ""
+        if (key.isBlank() && groqKey.isBlank()) return "Pehle API key daal do settings mein."
+        val prompt = "Kashif ne type kiya: \"$text\". Iska seedha jawab do 1-2 Hinglish vakya mein."
+        return try {
+            if (key.isNotBlank()) Gemini.simple(key, prompt, false).trim().take(200).ifBlank { "Haan, bolo?" }
+            else "Groq se pooch raha hoon..."
+        } catch (e: Exception) { "Haan bolo, kya chahiye?" }
     }
 
     private val idleLines = ArrayList<String>()
@@ -347,7 +365,9 @@ class JarvisService : Service() {
                 getSharedPreferences("jarvis", MODE_PRIVATE).edit()
                     .putString("gender", if (male) "male" else "female").putInt("vidx", ni).putString("gvoice_name", byName).apply(); Memory.syncSettings(this)
                 Logx.add("Voice changed: $byName")
-                speak(if (male) "Theek hai, ab main $byName awaaz mein hoon." else "Theek hai, ab main $byName ki awaaz mein hoon.", true)
+                // nickname se friendly naam dikhao
+                val nick = GeminiVoice.NICKNAMES.entries.firstOrNull { it.value == byName }?.key?.replaceFirstChar { it.uppercase() } ?: byName
+                speak(if (male) "Theek hai, ab main $nick awaaz mein hoon." else "Theek hai, ab main $nick ki awaaz mein hoon.", true)
                 return true
             }
         }
@@ -427,8 +447,10 @@ class JarvisService : Service() {
     }
 
     private fun think(text: String, retry: Boolean = true): String {
-        val key = getSharedPreferences("jarvis", MODE_PRIVATE).getString("key", "") ?: ""
-        if (key.isBlank()) return "Pehle app mein Gemini key daal do."
+        val p = getSharedPreferences("jarvis", MODE_PRIVATE)
+        val key = p.getString("key", "") ?: ""
+        val groqKey = p.getString("groq_key", "") ?: ""
+        if (key.isBlank() && groqKey.isBlank()) return "Pehle app mein Gemini key daal do."
         var msg = text
         if (Regex("mausam|weather|मौसम|temperature|baarish|barish|बारिश|गर्मी|ठंड|garmi|thand", RegexOption.IGNORE_CASE).containsMatchIn(text)) {
             val w = Tools.run("get_weather", JSONObject(), this)
@@ -437,46 +459,76 @@ class JarvisService : Service() {
         }
         history.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", msg))))
         trimHistory()
-        try {
-            repeat(5) {
-                val male = getSharedPreferences("jarvis", MODE_PRIVATE).getString("gender", "female") == "male"
-                val persona = if (male) "\n\nAbhi tumhari awaaz male hai: khud ko male maan kar bolo (karta hoon, raha hoon). Jazbaat dikhao: khushi, chinta, mazaak." else "\n\nAbhi tumhari awaaz female hai: khud ko female maan kar bolo (karti hoon, rahi hoon). Jazbaat dikhao: khushi, chinta, mazaak."
-                val resp = Gemini.call(key, history, persona + Memory.context() + "\n\nPhone ke contacts (naam jaise saved hain): " + Tools.contactNames(this))
-                val content = resp.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")
-                    ?: return "Mujhe jawab nahi mila, dobara bolo."
-                history.put(content)
-                val parts = content.optJSONArray("parts") ?: JSONArray()
-                val calls = ArrayList<JSONObject>()
-                val sb = StringBuilder()
-                for (i in 0 until parts.length()) {
-                    val p = parts.getJSONObject(i)
-                    if (p.has("functionCall")) calls.add(p.getJSONObject("functionCall"))
-                    else if (p.has("text")) sb.append(p.getString("text"))
+        val male = p.getString("gender", "female") == "male"
+        val persona = if (male) "\n\nAbhi tumhari awaaz male hai: khud ko male maan kar bolo (karta hoon, raha hoon). Jazbaat dikhao: khushi, chinta, mazaak."
+                      else "\n\nAbhi tumhari awaaz female hai: khud ko female maan kar bolo (karti hoon, rahi hoon). Jazbaat dikhao: khushi, chinta, mazaak."
+        val extra = persona + Memory.context() + "\n\nPhone ke contacts (naam jaise saved hain): " + Tools.contactNames(this)
+
+        // ── Gemini try (skip if key blank) ────────────────────────────────
+        var geminiDead = key.isBlank()
+        if (!geminiDead) {
+            try {
+                repeat(5) {
+                    val resp = Gemini.call(key, history, extra)
+                    val content = resp.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")
+                        ?: return "Mujhe jawab nahi mila, dobara bolo."
+                    history.put(content)
+                    val parts = content.optJSONArray("parts") ?: JSONArray()
+                    val calls = ArrayList<JSONObject>()
+                    val sb = StringBuilder()
+                    for (i in 0 until parts.length()) {
+                        val pp = parts.getJSONObject(i)
+                        if (pp.has("functionCall")) calls.add(pp.getJSONObject("functionCall"))
+                        else if (pp.has("text")) sb.append(pp.getString("text"))
+                    }
+                    if (calls.isEmpty()) {
+                        val t = sb.toString()
+                        if (t.contains("[IGNORE]")) { Logx.add("(not addressed to Jarvis, ignored)"); return "" }
+                        return t.ifBlank { "Theek hai." }
+                    }
+                    val out = JSONArray()
+                    for (c in calls) {
+                        val name = c.getString("name")
+                        Logx.add("Tool: $name ${c.optJSONObject("args")}")
+                        val r = Tools.run(name, c.optJSONObject("args") ?: JSONObject(), this)
+                        Logx.add("Result: ${r.take(160)}")
+                        out.put(JSONObject().put("functionResponse",
+                            JSONObject().put("name", name).put("response", JSONObject().put("result", r))))
+                    }
+                    history.put(JSONObject().put("role", "user").put("parts", out))
                 }
-                if (calls.isEmpty()) {
-                    val t = sb.toString()
-                    if (t.contains("[IGNORE]")) { Logx.add("(not addressed to Jarvis, ignored)"); return "" }
-                    return t.ifBlank { "Theek hai." }
+            } catch (e: Exception) {
+                val em = e.message ?: ""
+                if (retry && em.contains("400")) {
+                    Logx.add("History reset (400), retrying")
+                    while (history.length() > 0) history.remove(0)
+                    return think(text, false)
                 }
-                val out = JSONArray()
-                for (c in calls) {
-                    val name = c.getString("name")
-                    Logx.add("Tool: $name ${c.optJSONObject("args")}")
-                    val r = Tools.run(name, c.optJSONObject("args") ?: JSONObject(), this)
-                    Logx.add("Result: ${r.take(160)}")
-                    out.put(JSONObject().put("functionResponse",
-                        JSONObject().put("name", name).put("response", JSONObject().put("result", r))))
-                }
-                history.put(JSONObject().put("role", "user").put("parts", out))
+                val isQuota = em.contains("429") || em.contains("503") || em.contains("quota", true) || em.contains("SocketTimeout")
+                if (!isQuota) return "Gemini se connect nahi ho paaya, $em."
+                Logx.add("Gemini quota/error — Groq fallback try kar raha hoon")
+                geminiDead = true
             }
-        } catch (e: Exception) {
-            if (retry && (e.message ?: "").contains("400")) {
-                Logx.add("History reset (400), retrying")
-                while (history.length() > 0) history.remove(0)
-                return think(text, false)
-            }
-            return "Gemini se connect nahi ho paaya, ${e.message ?: "error"}."
         }
+
+        // ── Groq fallback ─────────────────────────────────────────────────
+        if (geminiDead && groqKey.isNotBlank()) {
+            try {
+                val systemFull = Gemini.SYSTEM + extra
+                val resp = Groq.call(groqKey, systemFull, history, Tools.declarations())
+                if (resp != null) {
+                    val content = resp.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")
+                    if (content != null) {
+                        history.put(content)
+                        val t = content.optJSONArray("parts")?.optJSONObject(0)?.optString("text", "") ?: ""
+                        if (t.contains("[IGNORE]")) { Logx.add("(not addressed to Jarvis, ignored)"); return "" }
+                        return t.ifBlank { "Theek hai." }
+                    }
+                }
+            } catch (e: Exception) { Logx.add("Groq bhi fail: ${e.javaClass.simpleName}") }
+            return "Abhi koi bhi service kaam nahi kar rahi, thodi der baad try karo."
+        }
+
         return "Kaam poora nahi ho paaya."
     }
 
@@ -614,6 +666,11 @@ class JarvisService : Service() {
         val prefs = getSharedPreferences("jarvis", MODE_PRIVATE)
         val useG = prefs.getBoolean("gvoice", true)
         if (useG && GeminiVoice.say(this, prefs.getString("key", "") ?: "", text)) return
+        // Gemini TTS fail → Edge TTS try karo
+        if (useG && !interrupted) {
+            val edgeDone = EdgeTts.say(this, text, prefs.getString("gender", "female") ?: "female")
+            if (edgeDone) return
+        }
         if (!interrupted) localSentences(splitSentences(text))
     }
 
