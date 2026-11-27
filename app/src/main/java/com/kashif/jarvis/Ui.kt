@@ -55,19 +55,43 @@ class PanelBg(private val fill: Int, private val stroke: Int, private val cut: F
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
-/** Screen background: deep gradient with faint stars. */
+/** Screen background: deep space gradient with stars and subtle cyan nebula glow. */
 class BgDrawable : Drawable() {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rnd = java.util.Random(11)
-    private val xs = FloatArray(70) { rnd.nextFloat() }
-    private val ys = FloatArray(70) { rnd.nextFloat() }
-    private val rs = FloatArray(70) { 1f + rnd.nextFloat() * 2f }
+    private val xs = FloatArray(120) { rnd.nextFloat() }
+    private val ys = FloatArray(120) { rnd.nextFloat() }
+    private val rs = FloatArray(120) { 0.6f + rnd.nextFloat() * 2.2f }
+    private val as_ = IntArray(120) { 30 + rnd.nextInt(170) }
     override fun draw(c: Canvas) {
-        val r = bounds
-        p.shader = LinearGradient(0f, 0f, 0f, r.height().toFloat(), Color.rgb(3, 8, 14), Color.rgb(8, 20, 32), Shader.TileMode.CLAMP)
+        val r = bounds; val w = r.width().toFloat(); val h = r.height().toFloat()
+        // deep space base gradient
+        p.shader = LinearGradient(0f, 0f, 0f, h,
+            intArrayOf(Color.rgb(2, 5, 10), Color.rgb(4, 12, 22), Color.rgb(6, 18, 32), Color.rgb(3, 10, 20)),
+            floatArrayOf(0f, 0.35f, 0.72f, 1f), Shader.TileMode.CLAMP)
         c.drawRect(r, p); p.shader = null
-        p.color = Color.argb(40, 80, 220, 230)
-        for (i in xs.indices) c.drawCircle(r.width() * xs[i], r.height() * ys[i], rs[i], p)
+        // subtle cyan nebula cloud (top-right corner)
+        p.shader = RadialGradient(w * 0.78f, h * 0.18f, w * 0.55f,
+            intArrayOf(Color.argb(28, 40, 220, 200), Color.argb(10, 20, 150, 180), Color.TRANSPARENT),
+            floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+        c.drawRect(r, p); p.shader = null
+        // subtle warm glow bottom-left
+        p.shader = RadialGradient(w * 0.15f, h * 0.82f, w * 0.45f,
+            intArrayOf(Color.argb(18, 30, 80, 180), Color.TRANSPARENT),
+            floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
+        c.drawRect(r, p); p.shader = null
+        // stars — varied brightness
+        p.style = Paint.Style.FILL
+        for (i in xs.indices) {
+            p.color = Color.argb(as_[i], 160, 220, 240)
+            c.drawCircle(w * xs[i], h * ys[i], rs[i], p)
+        }
+        // a few bright star dots
+        p.color = Color.argb(220, 220, 240, 255)
+        c.drawCircle(w * 0.82f, h * 0.07f, 2.8f, p)
+        c.drawCircle(w * 0.21f, h * 0.14f, 2.2f, p)
+        c.drawCircle(w * 0.63f, h * 0.31f, 1.8f, p)
+        c.drawCircle(w * 0.44f, h * 0.58f, 1.6f, p)
     }
     override fun setAlpha(a: Int) {}
     override fun setColorFilter(f: ColorFilter?) {}

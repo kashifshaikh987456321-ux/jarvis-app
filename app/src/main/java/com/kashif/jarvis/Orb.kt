@@ -43,8 +43,8 @@ class OrbView(c: Context) : View(c) {
     private val fbuf = Array(3) { FloatArray(fn * 2) }
     private val fcnt = IntArray(3)
 
-    /** Hologram figure (head, long hair, neck, shoulders). Returns brightness weight, or -1 outside the shape. */
-    private fun shape(x: Float, y: Float): Float {
+    /** Female hologram: head, long hair, neck, shoulders */
+    private fun shapeFemale(x: Float, y: Float): Float {
         val hx = x / 0.29f; val hy = (y + 0.38f) / 0.35f; val head = hx * hx + hy * hy
         if (head <= 1f) return 0.82f + 0.18f * (1f - head)
         if (abs(x) < 0.10f && y > -0.08f && y < 0.28f) return 0.5f
@@ -55,7 +55,39 @@ class OrbView(c: Context) : View(c) {
         if (sh <= 1f && y > 0.2f) return 0.30f + 0.20f * (1f - sh)
         return -1f
     }
+    /** Male hologram: wider jaw, broader shoulders, short hair, defined neck */
+    private fun shapeMale(x: Float, y: Float): Float {
+        // head — slightly wider/squarer jaw
+        val hx = x / 0.32f; val hy = (y + 0.36f) / 0.33f; val head = hx * hx + hy * hy
+        if (head <= 1f) return 0.82f + 0.18f * (1f - head)
+        // neck — thicker
+        if (abs(x) < 0.13f && y > -0.06f && y < 0.26f) return 0.55f
+        // short hair — tight cap on top
+        val ghx = x / 0.34f; val ghy = (y + 0.52f) / 0.22f; val shortHair = ghx * ghx + ghy * ghy
+        if (shortHair <= 1f) return 0.35f + 0.20f * (1f - shortHair)
+        // broad shoulders
+        val sx = x / 1.05f; val sy = (y - 0.90f) / 0.65f; val sh = sx * sx + sy * sy
+        if (sh <= 1f && y > 0.18f) return 0.30f + 0.20f * (1f - sh)
+        // chest / torso
+        if (y in 0.20f..0.75f && abs(x) in 0.0f..(0.52f - 0.10f * (y - 0.20f) / 0.55f)) return 0.28f
+        return -1f
+    }
+    private fun shape(x: Float, y: Float): Float = if (isMale) shapeMale(x, y) else shapeFemale(x, y)
     fun setOn(v: Boolean) { on = v }
+    private var isMale = false
+
+    private var figureIsMale = false
+
+    private fun buildFigureDots(male: Boolean) {
+        val rnd = java.util.Random(if (male) 42 else 7)
+        var k = 0
+        while (k < fn) {
+            val x = (rnd.nextFloat() * 2f - 1f) * 0.85f; val y = -0.85f + rnd.nextFloat() * 1.85f
+            val wt = if (male) shapeMale(x, y) else shapeFemale(x, y)
+            if (wt >= 0f && rnd.nextFloat() < 0.35f + 0.65f * wt) { fx[k] = x; fy[k] = y; fw[k] = wt; fph[k] = rnd.nextFloat() * 6.28f; k++ }
+        }
+        figureIsMale = male
+    }
 
     init {
         val rnd = java.util.Random(7)
@@ -69,12 +101,7 @@ class OrbView(c: Context) : View(c) {
             amb[i] = (abs(y) > 0.72f && rnd.nextFloat() < 0.5f) || rnd.nextFloat() < 0.012f
             ph[i] = rnd.nextFloat() * 6.28f
         }
-        var k = 0
-        while (k < fn) {
-            val x = (rnd.nextFloat() * 2f - 1f) * 0.85f; val y = -0.85f + rnd.nextFloat() * 1.85f
-            val wt = shape(x, y)
-            if (wt >= 0f && rnd.nextFloat() < 0.35f + 0.65f * wt) { fx[k] = x; fy[k] = y; fw[k] = wt; fph[k] = rnd.nextFloat() * 6.28f; k++ }
-        }
+        buildFigureDots(false)
     }
 
     private fun mix(a: Int, b: Int, f: Float) = Color.rgb(
@@ -104,7 +131,10 @@ class OrbView(c: Context) : View(c) {
         }
         val sc = s / 150f
         p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND
-        val cols = intArrayOf(Color.rgb(25, 90, 200), mix(Color.rgb(60, 175, 255), col, 0.4f), Color.rgb(200, 245, 255))
+        val cols = if (isMale)
+            intArrayOf(Color.rgb(0, 160, 120), mix(Color.rgb(40, 230, 180), col, 0.4f), Color.rgb(180, 255, 235))
+        else
+            intArrayOf(Color.rgb(25, 90, 200), mix(Color.rgb(60, 175, 255), col, 0.4f), Color.rgb(200, 245, 255))
         val ws = floatArrayOf(2.2f * sc, 3.0f * sc, 3.8f * sc); val al = intArrayOf(120, 195, 255)
         for (b in 0..2) { p.color = cols[b]; p.strokeWidth = ws[b].coerceAtLeast(1.8f); p.alpha = (al[b] * dim).toInt(); cv.drawPoints(fbuf[b], 0, fcnt[b], p) }
         // eyes (blink every ~4 s) and mouth that opens with the voice
@@ -144,7 +174,13 @@ class OrbView(c: Context) : View(c) {
         }
         val dim = if (st == "off" || st == "asleep") 0.45f else 1f
 
-        if (t - prefT > 1000) { prefT = t; sphere = try { context.getSharedPreferences("jarvis", 0).getBoolean("orb_sphere", true) } catch (e: Exception) { false } }
+        if (t - prefT > 1000) {
+            prefT = t
+            val sp = try { context.getSharedPreferences("jarvis", 0) } catch (e: Exception) { null }
+            sphere = sp?.getBoolean("orb_sphere", true) ?: true
+            val newMale = (sp?.getString("gender", "female") ?: "female") == "male"
+            if (newMale != isMale) { isMale = newMale; buildFigureDots(newMale) }
+        }
         // dark cut-corner panel so the glow shows up
         panelBg.setBounds(0, 0, width, height)
         panelBg.draw(cv)
