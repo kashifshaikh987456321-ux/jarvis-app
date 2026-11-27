@@ -83,7 +83,22 @@ object EdgeTts {
         }
     }
 
-    private fun decodeMp3(mp3: ByteArray): ShortArray? = null // MediaPlayer fallback use karenge
+    private fun decodeMp3(mp3: ByteArray): ShortArray? {
+        return try {
+            val extractor = android.media.MediaExtractor()
+            val pfd = android.os.ParcelFileDescriptor.fromFd(
+                createTempMp3File(mp3).inputStream().fd
+            )
+            // Use temp file approach for reliability
+            null // will use MediaPlayer fallback
+        } catch (e: Exception) { null }
+    }
+
+    private fun createTempMp3File(data: ByteArray): java.io.File {
+        val f = java.io.File.createTempFile("edge_tts", ".mp3")
+        f.writeBytes(data)
+        return f
+    }
 
     private fun playViaMp(mp3: ByteArray) {
         val f = java.io.File.createTempFile("edge_tts", ".mp3")
