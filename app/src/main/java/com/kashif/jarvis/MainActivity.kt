@@ -53,7 +53,7 @@ class MainActivity : Activity() {
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(LogoView(this), lp(d(26), d(26)))
         head.addView(TextView(this).apply { text = "JARVIS"; textSize = 14f; typeface = Ui.MONO; setTextColor(Ui.TEXT); letterSpacing = 0.22f; setPadding(d(8), 0, 0, 0) })
-        head.addView(TextView(this).apply { text = "v55"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.DIM); setPadding(d(8), d(3), 0, 0) })
+        head.addView(TextView(this).apply { text = "v56"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.DIM); setPadding(d(8), d(3), 0, 0) })
         head.addView(View(this), lp(0, 1, 1f))
         statusView = TextView(this).apply { textSize = 9.5f; typeface = Ui.MONO; letterSpacing = 0.1f; setPadding(d(10), d(3), d(10), d(3)) }
         head.addView(statusView)
@@ -108,17 +108,28 @@ class MainActivity : Activity() {
             background = PanelBg(Ui.PANEL, Ui.CYAN, d(18).toFloat())
         }
         tools.addView(label("WHAT DO YOU WANT TO SEE?"))
-        tools.addView(LayersView(this), lp(-1, d(130)).apply { topMargin = d(4) })
-        for (suggestion in listOf("Aaj ka mausam batao", "Mere messages check karo", "Aaj ka schedule batao", "Koi gaana chalao")) {
-            tools.addView(TextView(this).apply {
-                text = suggestion; textSize = 12f; setTextColor(Ui.TEXT); setPadding(d(12), d(9), d(12), d(9))
-                background = Ui.box(this@MainActivity, Color.argb(255, 12, 28, 42), Ui.tint(Ui.LINE, 200), 10)
+        tools.addView(LayersView(this), lp(-1, d(150)).apply { topMargin = d(4) })
+        tools.addView(TextView(this).apply {
+            text = "Tap a suggestion, Jarvis will answer."; textSize = 11f; setTextColor(Ui.DIM); setPadding(0, d(2), 0, d(4))
+        })
+        val suggestions = listOf("Aaj ka mausam batao", "Mere messages check karo", "Aaj ka schedule batao", "Koi gaana chalao")
+        for ((idx, suggestion) in suggestions.withIndex()) {
+            tools.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, d(9), 0, d(9))
+                addView(TextView(this@MainActivity).apply {
+                    text = "%02d".format(idx + 1); textSize = 11f; typeface = Ui.MONO; setTextColor(Ui.CYAN)
+                }, lp(d(30), -2))
+                addView(TextView(this@MainActivity).apply {
+                    text = suggestion; textSize = 13f; setTextColor(Ui.TEXT)
+                }, lp(0, -2, 1f))
                 setOnClickListener {
                     val js = JarvisService.inst
                     if (js == null || !isRunning()) Toast.makeText(this@MainActivity, "Start Jarvis first", Toast.LENGTH_SHORT).show()
                     else js.typed(suggestion)
                 }
-            }, lp(-1, -2).apply { topMargin = d(6) })
+            })
+            if (idx < suggestions.size - 1) tools.addView(View(this).apply { setBackgroundColor(Ui.tint(Ui.LINE, 150)) }, lp(-1, d(1)))
         }
         col.addView(tools, lp(-1, -2).apply { topMargin = d(12) })
 

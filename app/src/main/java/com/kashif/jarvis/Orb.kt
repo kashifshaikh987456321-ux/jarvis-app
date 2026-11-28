@@ -40,12 +40,22 @@ class OrbView(c: Context) : View(c) {
     private var prefT = 0L
     private var isMale = false
 
-    // hologram: one soft silhouette per gender, built once and then moved/scaled each frame
-    private val unitFig = Path()
-    private val drawFig = Path()
-    private val wisp = Path()
+    // hologram: soft body + wavy hair strands drawn in 3 translucent layers
+    private val unitBody = Path()
+    private val bodyDraw = Path()
     private val figMat = Matrix()
     private var figMale = false
+    private val strandCount = 56
+    private val strandSteps = 16
+    private val strandPaths = Array(strandCount) { Path() }
+    private val strandSeed = FloatArray(strandCount)
+    private val strandAng = FloatArray(strandCount)
+    private val strandLen = FloatArray(strandCount)
+    private val strandX0 = FloatArray(strandCount)
+    private val strandY0 = FloatArray(strandCount)
+    private val strandAlpha = IntArray(strandCount)
+    private val strandW = FloatArray(strandCount)
+    private var strandsMale = false
 
     fun setOn(v: Boolean) { on = v }
 
@@ -61,25 +71,18 @@ class OrbView(c: Context) : View(c) {
             amb[i] = (abs(y) > 0.72f && rnd.nextFloat() < 0.5f) || rnd.nextFloat() < 0.012f
             ph[i] = rnd.nextFloat() * 6.28f
         }
-        buildUnit(false)
+        buildBody(false)
+        buildStrands(false)
     }
 
-    /** Silhouette in unit space: head at top (y about -0.6), shoulders at bottom (y = 1). Parts are merged so the outline is clean. */
-    private fun buildUnit(male: Boolean) {
-        unitFig.reset()
+    /** Soft body silhouette in unit space (head at top, shoulders at bottom). Parts are merged into one clean shape. */
+    private fun buildBody(male: Boolean) {
+        unitBody.reset()
         val parts = ArrayList<Path>()
         if (!male) {
-            parts.add(Path().apply { addOval(RectF(-0.21f, -0.62f, 0.21f, -0.20f), Path.Direction.CW) })   // head
-            parts.add(Path().apply {                                                                      // long hair
-                moveTo(-0.30f, -0.42f)
-                cubicTo(-0.36f, -0.82f, 0.36f, -0.82f, 0.30f, -0.42f)
-                cubicTo(0.34f, -0.12f, 0.42f, 0.22f, 0.30f, 0.48f)
-                lineTo(-0.30f, 0.48f)
-                cubicTo(-0.42f, 0.22f, -0.34f, -0.12f, -0.30f, -0.42f)
-                close()
-            })
-            parts.add(Path().apply { addRect(-0.09f, -0.24f, 0.09f, 0.06f, Path.Direction.CW) })           // neck
-            parts.add(Path().apply {                                                                      // shoulders
+            parts.add(Path().apply { addOval(RectF(-0.21f, -0.62f, 0.21f, -0.20f), Path.Direction.CW) })
+            parts.add(Path().apply { addRect(-0.09f, -0.24f, 0.09f, 0.06f, Path.Direction.CW) })
+            parts.add(Path().apply {
                 moveTo(-0.62f, 1.0f)
                 cubicTo(-0.62f, 0.48f, -0.40f, 0.24f, -0.14f, 0.18f)
                 lineTo(0.14f, 0.18f)
@@ -87,14 +90,9 @@ class OrbView(c: Context) : View(c) {
                 close()
             })
         } else {
-            parts.add(Path().apply { addOval(RectF(-0.20f, -0.60f, 0.20f, -0.20f), Path.Direction.CW) })  // head
-            parts.add(Path().apply {                                                                       // short hair cap
-                moveTo(-0.22f, -0.42f)
-                cubicTo(-0.24f, -0.74f, 0.24f, -0.74f, 0.22f, -0.42f)
-                close()
-            })
-            parts.add(Path().apply { addRect(-0.11f, -0.24f, 0.11f, 0.08f, Path.Direction.CW) })          // thick neck
-            parts.add(Path().apply {                                                                       // broad shoulders
+            parts.add(Path().apply { addOval(RectF(-0.20f, -0.60f, 0.20f, -0.20f), Path.Direction.CW) })
+            parts.add(Path().apply { addRect(-0.11f, -0.24f, 0.11f, 0.08f, Path.Direction.CW) })
+            parts.add(Path().apply {
                 moveTo(-0.88f, 1.0f)
                 cubicTo(-0.88f, 0.42f, -0.68f, 0.18f, -0.30f, 0.14f)
                 lineTo(0.30f, 0.14f)
@@ -102,8 +100,54 @@ class OrbView(c: Context) : View(c) {
                 close()
             })
         }
-        for (q in parts) unitFig.op(q, Path.Op.UNION)
+        for (q in parts) unitBody.op(q, Path.Op.UNION)
         figMale = male
+    }
+
+    /** Hair strands: female = long hair falling past the shoulders, male = short cap plus shoulder wisps. */
+    private fun buildStrands(male: Boolean) {
+        val rnd = java.util.Random(if (male) 99L else 31L)
+        for (k in 0 until strandCount) {
+            strandSeed[k] = rnd.nextFloat() * 6.28f
+            strandAlpha[k] = 35 + rnd.nextInt(95)
+            strandW[k] = 0.9f + rnd.nextFloat() * 1.6f
+            if (!male) {
+                val a = (PI * (1.02 + rnd.nextDouble() * 0.96)).toFloat()
+                strandX0[k] = cos(a) * 0.20f
+                strandY0[k] = -0.42f + sin(a) * 0.20f
+                strandAng[k] = cos(a)
+                strandLen[k] = 0.80f + rnd.nextFloat() * 0.55f
+            } else if (k % 3 != 0) {
+                val a = (PI * (1.08 + rnd.nextDouble() * 0.84)).toFloat()
+                strandX0[k] = cos(a) * 0.18f
+                strandY0[k] = -0.44f + sin(a) * 0.18f
+                strandAng[k] = cos(a)
+                strandLen[k] = 0.16f + rnd.nextFloat() * 0.22f
+            } else {
+                val side = if (rnd.nextBoolean()) 1f else -1f
+                strandX0[k] = side * (0.30f + rnd.nextFloat() * 0.45f)
+                strandY0[k] = 0.18f + rnd.nextFloat() * 0.10f
+                strandAng[k] = side
+                strandLen[k] = 0.45f + rnd.nextFloat() * 0.45f
+            }
+        }
+        strandsMale = male
+    }
+
+    /** One wavy strand: sways sideways, and the tip moves more than the root, like hair in air. */
+    private fun buildStrandPath(k: Int, path: Path, ox: Float, oy: Float, sc: Float, t: Long, phase: Float) {
+        path.reset()
+        val sd = strandSeed[k]
+        val len = strandLen[k]
+        val dirX = strandAng[k]
+        for (j in 0..strandSteps) {
+            val u = j / strandSteps.toFloat()
+            val x = strandX0[k] + dirX * 0.22f * u + sin(t / 420f + sd + phase + u * 4f) * (0.03f + smooth * 0.05f) * u
+            val y = strandY0[k] + len * u + sin(t / 650f + phase * 1.3f + sd + x * 6f) * 0.012f * u
+            val px = ox + x * sc
+            val py = oy + y * sc
+            if (j == 0) path.moveTo(px, py) else path.lineTo(px, py)
+        }
     }
 
     private fun rgba(c: Int, a: Float): Int = Color.argb(a.coerceIn(0f, 255f).toInt(), Color.red(c), Color.green(c), Color.blue(c))
@@ -112,57 +156,67 @@ class OrbView(c: Context) : View(c) {
         (Color.red(a) + (Color.red(b) - Color.red(a)) * f).toInt(), (Color.green(a) + (Color.green(b) - Color.green(a)) * f).toInt(), (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * f).toInt())
 
     private fun drawFigure(cv: Canvas, w: Float, h: Float, t: Long, col: Int, dim: Float) {
-        if (figMale != isMale) buildUnit(isMale)
+        if (figMale != isMale) buildBody(isMale)
+        if (strandsMale != isMale) buildStrands(isMale)
         val s = min(w * 0.36f, h * 0.44f)
         val cx = w / 2f + sin(t / 2300f) * s * 0.015f
         val cy = h * 0.50f
-        val breathe = (1f + 0.012f * sin(t / 1400f)) * (1f + smooth * 0.04f)
-        val sc = s * breathe
-        val u = max(0.8f, s / 150f)
+        val sc = s * (1f + 0.01f * sin(t / 1400f)) * (1f + smooth * 0.03f)
+        val u = max(0.7f, s / 150f)
         val base = if (isMale) Color.rgb(60, 230, 190) else Color.rgb(90, 200, 255)
         val tone = mix(base, col, 0.35f)
 
         // 1. soft halo behind the figure
         val haloY = cy - s * 0.15f
         glow.style = Paint.Style.FILL
-        glow.shader = RadialGradient(cx, haloY, s * 1.25f,
-            intArrayOf(rgba(tone, (70f + smooth * 80f) * dim), rgba(tone, 0f)), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
-        cv.drawCircle(cx, haloY, s * 1.25f, glow)
+        glow.shader = RadialGradient(cx, haloY, s * 1.2f,
+            intArrayOf(rgba(tone, (60f + smooth * 70f) * dim), rgba(tone, 0f)), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
+        cv.drawCircle(cx, haloY, s * 1.2f, glow)
         glow.shader = null
 
-        // 2. silhouette body: translucent glowing fill
+        // 2. body: very translucent gradient, no hard outline
         figMat.reset()
         figMat.setScale(sc, sc)
         figMat.postTranslate(cx, cy)
-        unitFig.transform(figMat, drawFig)
+        unitBody.transform(figMat, bodyDraw)
         p.style = Paint.Style.FILL
-        p.shader = LinearGradient(0f, cy - 0.8f * sc, 0f, cy + 1.0f * sc,
-            intArrayOf(rgba(tone, (140f + smooth * 60f) * dim), rgba(base, 35f * dim)), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
-        cv.drawPath(drawFig, p)
+        p.shader = LinearGradient(0f, cy - 0.7f * sc, 0f, cy + 1.0f * sc,
+            intArrayOf(rgba(tone, (46f + smooth * 30f) * dim), rgba(base, 6f * dim)), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
+        cv.drawPath(bodyDraw, p)
         p.shader = null
 
-        // 3. neon edge: wide faint strokes, then a thin bright core line
-        p.style = Paint.Style.STROKE; p.strokeJoin = Paint.Join.ROUND; p.strokeCap = Paint.Cap.ROUND
-        p.strokeWidth = 24f * u; p.color = rgba(tone, 22f * dim); cv.drawPath(drawFig, p)
-        p.strokeWidth = 12f * u; p.color = rgba(tone, 60f * dim); cv.drawPath(drawFig, p)
-        p.strokeWidth = 4f * u; p.color = rgba(Color.rgb(200, 250, 255), (200f + smooth * 55f) * dim); cv.drawPath(drawFig, p)
-
-        // 4. scan line sweeping down the figure
-        val scanY = cy + (-0.85f + ((t / 2600f) % 1f) * 1.9f) * sc
-        p.strokeWidth = 2f * u; p.color = rgba(tone, 150f * dim)
-        cv.drawLine(cx - 0.95f * sc, scanY, cx + 0.95f * sc, scanY, p)
-
-        // 5. flowing wisps drifting off both sides
-        for (side in intArrayOf(-1, 1)) for (j in 0..2) {
-            val wob = sin(t / 500.0 + j * 1.7 + side).toFloat() * 0.10f
-            wisp.reset()
-            wisp.moveTo(cx + side * 0.7f * sc, cy + (0.35f + j * 0.18f) * sc)
-            wisp.cubicTo(cx + side * (1.0f + wob) * sc, cy + (0.0f + j * 0.1f) * sc,
-                cx + side * (1.15f - wob) * sc, cy + (0.6f + j * 0.1f) * sc,
-                cx + side * 0.95f * sc, cy + (1.1f + j * 0.05f) * sc)
-            p.strokeWidth = 2.2f * u; p.color = rgba(tone, (110f + smooth * 80f) * dim)
-            cv.drawPath(wisp, p)
+        // 3. wavy strands in 3 layers (back, middle, front), each with its own phase -> depth and motion
+        p.style = Paint.Style.STROKE
+        p.strokeCap = Paint.Cap.ROUND
+        for (layer in 0..2) {
+            val lsc = sc * (1.05f - layer * 0.035f)
+            val lox = cx + (layer - 1) * 0.025f * s
+            val loy = cy + (1 - layer) * 0.012f * s
+            val la = if (layer == 1) 1f else 0.55f
+            val phase = layer * 1.9f
+            for (k in 0 until strandCount) {
+                buildStrandPath(k, strandPaths[k], lox, loy, lsc, t, phase)
+                p.strokeWidth = strandW[k] * u
+                p.color = rgba(tone, strandAlpha[k] * la * dim)
+                cv.drawPath(strandPaths[k], p)
+            }
         }
+
+        // 4. bright face highlight (where the eyes would be)
+        val fx = cx + 0.06f * sc
+        val fy = cy - 0.44f * sc
+        glow.style = Paint.Style.FILL
+        glow.shader = RadialGradient(fx, fy, 0.16f * sc,
+            intArrayOf(rgba(Color.rgb(230, 250, 255), 170f * dim), rgba(tone, 0f)), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
+        cv.drawCircle(fx, fy, 0.16f * sc, glow)
+        glow.shader = null
+
+        // 5. faint scan line
+        val scanY = cy + (-0.85f + ((t / 2600f) % 1f) * 1.9f) * sc
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 1.5f * u
+        p.color = rgba(tone, 70f * dim)
+        cv.drawLine(cx - 0.9f * sc, scanY, cx + 0.9f * sc, scanY, p)
         p.style = Paint.Style.FILL
     }
 

@@ -261,7 +261,10 @@ class GlobeView(c: Context) : View(c) {
         p.style = Paint.Style.FILL
         p.shader = RadialGradient(cx, cy, r * 1.25f, intArrayOf(Ui.tint(Ui.CYAN, 55), Ui.tint(Ui.CYAN, 18), Color.TRANSPARENT), floatArrayOf(0.5f, 0.85f, 1f), Shader.TileMode.CLAMP)
         cv.drawCircle(cx, cy, r * 1.25f, p); p.shader = null
-        p.color = Color.argb(255, 6, 18, 28); cv.drawCircle(cx, cy, r, p)
+        p.style = Paint.Style.FILL
+        p.shader = RadialGradient(cx - r * 0.35f, cy - r * 0.4f, r * 1.9f,
+            intArrayOf(Color.rgb(70, 150, 235), Color.rgb(18, 52, 118), Color.rgb(4, 12, 30)), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        cv.drawCircle(cx, cy, r, p); p.shader = null
         var nb = 0; var nf = 0
         for (i in 0 until n) {
             val x = gx[i] * ca + gz[i] * sa
@@ -270,10 +273,15 @@ class GlobeView(c: Context) : View(c) {
             val px = cx + x * r; val py = cy + gy[i] * r
             if (z < 0.45f) { bufB[nb++] = px; bufB[nb++] = py } else { bufF[nf++] = px; bufF[nf++] = py }
         }
-        p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND; p.color = Ui.CYAN
-        p.strokeWidth = 2.2f; p.alpha = 90; cv.drawPoints(bufB, 0, nb, p)
-        p.strokeWidth = 3f; p.alpha = 230; cv.drawPoints(bufF, 0, nf, p)
-        p.alpha = 255; p.strokeWidth = 2f; p.color = Ui.tint(Ui.CYAN, 120); cv.drawCircle(cx, cy, r, p)
+        p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND; p.color = Color.rgb(200, 240, 255)
+        p.strokeWidth = 2f; p.alpha = 110; cv.drawPoints(bufB, 0, nb, p)
+        p.strokeWidth = 2.6f; p.alpha = 220; cv.drawPoints(bufF, 0, nf, p)
+        // glowing rim and a tilted orbit ring
+        p.alpha = 255; p.strokeWidth = 3f; p.color = Ui.tint(Ui.CYAN, 170); cv.drawCircle(cx, cy, r, p)
+        p.strokeWidth = 1.2f; p.color = Ui.tint(Ui.CYAN, 110)
+        cv.save(); cv.rotate(-18f, cx, cy)
+        cv.drawOval(RectF(cx - r * 1.3f, cy - r * 0.38f, cx + r * 1.3f, cy + r * 0.38f), p)
+        cv.restore()
         postInvalidateOnAnimation()
     }
 }
