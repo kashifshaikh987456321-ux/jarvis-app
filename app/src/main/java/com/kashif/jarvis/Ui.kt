@@ -35,22 +35,24 @@ class PanelBg(private val fill: Int, private val stroke: Int, private val cut: F
         val r = bounds
         val l = r.left + 2f; val t = r.top + 2f; val rr = r.right - 2f; val b = r.bottom - 2f
         val k = cut
+        // box type from the second reference: top-left corner cut, square other corners
         val path = Path().apply {
-            moveTo(l + k, t); lineTo(rr - k, t); lineTo(rr, t + k); lineTo(rr, b - k)
-            lineTo(rr - k, b); lineTo(l + k, b); lineTo(l, b - k); lineTo(l, t + k); close()
+            moveTo(l, b); lineTo(l, t + k); lineTo(l + k, t); lineTo(rr, t); lineTo(rr, b); close()
         }
         p.style = Paint.Style.FILL
         p.shader = LinearGradient(0f, t, 0f, b, Ui.tint(fill, 255), Color.argb(255, max(0, Color.red(fill) - 3), max(0, Color.green(fill) - 8), max(0, Color.blue(fill) - 10)), Shader.TileMode.CLAMP)
         c.drawPath(path, p)
         p.shader = null
-        p.style = Paint.Style.STROKE; p.strokeWidth = 2f; p.color = Ui.tint(stroke, 150)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 1.4f; p.color = Ui.tint(stroke, 150)
         c.drawPath(path, p)
+        // outline kept thin like the reference, no thick bar
         if (marks) {
             // straight bright corner marks (L shapes) on two opposite corners, like the reference
             p.strokeWidth = 3f; p.color = stroke; p.strokeCap = Paint.Cap.SQUARE
             val s = 9f; val len = 24f
-            c.drawLine(l + s, t + s + len, l + s, t + s, p); c.drawLine(l + s, t + s, l + s + len, t + s, p)
-            c.drawLine(rr - s, b - s - len, rr - s, b - s, p); c.drawLine(rr - s, b - s, rr - s - len, b - s, p)
+            // marks moved to the top-right and bottom-left so they do not sit on the cut corner
+            c.drawLine(rr - s, t + s + len, rr - s, t + s, p); c.drawLine(rr - s, t + s, rr - s - len, t + s, p)
+            c.drawLine(l + s, b - s - len, l + s, b - s, p); c.drawLine(l + s, b - s, l + s + len, b - s, p)
         }
     }
     override fun setAlpha(a: Int) {}
@@ -64,10 +66,10 @@ class PanelBg(private val fill: Int, private val stroke: Int, private val cut: F
  * shape 0: slanted left edge, straight right edge. shape 1: parallelogram. shape 2: notched right edge.
  * shape 3: top-left corner cut diagonally, square bottom-left, straight right edge (second reference shape).
  */
-fun tagPath(l: Float, t: Float, r: Float, b: Float, shape: Int, c: Float): Path {
+fun tagPath(l: Float, t: Float, r: Float, b: Float, shape: Int, c: Float, vcFrac: Float = 0.54f): Path {
     val m = (t + b) / 2f
     if (shape == 3) {
-        val vc = (b - t) * 0.54f
+        val vc = (b - t) * vcFrac
         return Path().apply {
             moveTo(l, b); lineTo(l, t + vc); lineTo(l + c, t); lineTo(r, t); lineTo(r, b); close()
         }
@@ -92,11 +94,8 @@ class TagBg(private val fill: Int, private val stroke: Int, private val shape: I
         val path = tagPath(r.left + 2f, r.top + 2f, r.right - 2f, r.bottom - 2f, shape, cut)
         p.style = Paint.Style.FILL; p.color = fill
         c.drawPath(path, p)
-        p.style = Paint.Style.STROKE; p.strokeWidth = 2.4f; p.color = stroke
+        p.style = Paint.Style.STROKE; p.strokeWidth = 1.6f; p.color = stroke
         c.drawPath(path, p)
-        // thick accent bar along the right edge
-        p.strokeWidth = 5f; p.strokeCap = Paint.Cap.BUTT
-        c.drawLine(r.right - 3f, r.top + 2f, r.right - 3f, r.bottom - 2f, p)
     }
     override fun setAlpha(a: Int) {}
     override fun setColorFilter(f: ColorFilter?) {}
@@ -197,13 +196,11 @@ class NodeView(c: Context, private val label: String, private val color: Int, pr
         p.style = Paint.Style.FILL
         p.shader = LinearGradient(0f, 0f, w, 0f, Ui.tint(color, 120), Ui.tint(color, 30), Shader.TileMode.CLAMP)
         cv.drawPath(path, p); p.shader = null
-        p.style = Paint.Style.STROKE; p.strokeWidth = 6f; p.color = Ui.tint(color, 40); cv.drawPath(path, p)
-        p.strokeWidth = 2.4f; p.color = Ui.tint(color, 220); cv.drawPath(path, p)
-        // thick accent bar on the right edge, like the reference
-        p.strokeWidth = 5f; p.strokeCap = Paint.Cap.BUTT; p.color = color
-        cv.drawLine(w - 3f, 2f, w - 3f, h - 2f, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 4f; p.color = Ui.tint(color, 30); cv.drawPath(path, p)
+        p.strokeWidth = 1.6f; p.color = Ui.tint(color, 230); cv.drawPath(path, p)
         // icon box
-        val s = h * 0.56f; val ix = h * 0.18f; val iy = (h - s) / 2f
+        // icon box: inset so its top-left corner stays inside the chamfer (cut 0.46h x 0.54h)
+        val s = h * 0.52f; val ix = h * 0.3f; val iy = (h - s) / 2f
         p.style = Paint.Style.FILL; p.color = Ui.tint(color, 55)
         cv.drawRoundRect(RectF(ix, iy, ix + s, iy + s), 12f, 12f, p)
         p.style = Paint.Style.STROKE; p.strokeWidth = 2.6f; p.color = Ui.tint(color, 230)
@@ -261,8 +258,13 @@ class NodeView(c: Context, private val label: String, private val color: Int, pr
                 g.close(); cv.drawPath(g, p); cv.drawCircle(cx, cy, k * 0.26f, p)
             }
         }
-        p.style = Paint.Style.FILL; p.color = Ui.TEXT; p.typeface = Typeface.create(Ui.MONO, Typeface.BOLD); p.textSize = h * 0.29f; p.letterSpacing = 0.12f
-        cv.drawText(label, ix + s + h * 0.2f, h / 2f + p.textSize * 0.35f, p)
+        // label: shrunk if needed so it always stays inside the tab, clear of the thick right bar
+        val textX = ix + s + h * 0.22f
+        val avail = w - textX - h * 0.5f
+        p.style = Paint.Style.FILL; p.color = Ui.TEXT; p.typeface = Typeface.create(Ui.MONO, Typeface.BOLD); p.textSize = h * 0.26f; p.letterSpacing = 0.1f
+        val tw = p.measureText(label)
+        if (tw > avail) p.textSize *= avail / tw
+        cv.drawText(label, textX, h / 2f + p.textSize * 0.35f, p)
         p.letterSpacing = 0f
     }
 }
