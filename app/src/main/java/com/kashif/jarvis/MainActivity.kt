@@ -53,7 +53,7 @@ class MainActivity : Activity() {
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(LogoView(this), lp(d(26), d(26)))
         head.addView(TextView(this).apply { text = "JARVIS"; textSize = 14f; typeface = Ui.MONO; setTextColor(Ui.TEXT); letterSpacing = 0.22f; setPadding(d(8), 0, 0, 0) })
-        head.addView(TextView(this).apply { text = "v67"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.DIM); setPadding(d(8), d(3), 0, 0) })
+        head.addView(TextView(this).apply { text = "v68"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.DIM); setPadding(d(8), d(3), 0, 0) })
         head.addView(View(this), lp(0, 1, 1f))
         statusView = TextView(this).apply { textSize = 9.5f; typeface = Ui.MONO; letterSpacing = 0.1f; setPadding(d(10), d(3), d(10), d(3)) }
         head.addView(statusView)
@@ -70,9 +70,9 @@ class MainActivity : Activity() {
                 setOnClickListener { startActivity(Intent(this@MainActivity, targets[i])) }
             }, lp(-1, 0, 1f).apply { setMargins(0, d(3), 0, d(3)) })
         }
-        val hubH = d(150)
-        hub.addView(nodes, lp(0, hubH, 0.31f))
-        hub.addView(LinesView(this, colors), lp(0, hubH, 0.22f))
+        val hubH = d(165)
+        hub.addView(nodes, lp(0, hubH, 0.3f))
+        hub.addView(LinesView(this, colors), lp(0, hubH, 0.2f))
         orb = OrbView(this)
         termBtn = TextView(this).apply {
             text = "TERMINATE"; textSize = 9.5f; typeface = Ui.MONO; letterSpacing = 0.15f
@@ -83,8 +83,11 @@ class MainActivity : Activity() {
         }
         val orbFrame = FrameLayout(this).apply {
             addView(orb, FrameLayout.LayoutParams(-1, -1))
+            // small dot where the connector lines end, like the reference
+            addView(View(this@MainActivity).apply { background = Ui.box(this@MainActivity, Ui.CYAN, Ui.CYAN, 3) },
+                FrameLayout.LayoutParams(d(5), d(5), Gravity.START or Gravity.CENTER_VERTICAL).apply { marginStart = d(6) })
         }
-        hub.addView(orbFrame, lp(0, hubH, 0.47f))
+        hub.addView(orbFrame, lp(0, hubH, 0.5f))
         col.addView(hub, lp(-1, -2).apply { topMargin = d(10) })
         // TERMINATE sits under the orb panel, like the reference, not on the orb
         col.addView(termBtn, lp(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = d(8) })
