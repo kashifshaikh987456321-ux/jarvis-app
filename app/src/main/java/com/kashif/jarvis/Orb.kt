@@ -1,10 +1,10 @@
 package com.kashif.jarvis
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
-import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
@@ -21,6 +21,15 @@ object Viz {
     @Volatile var stamp = 0L
     fun mic(rms: Double) { level = (rms / 5000.0).coerceIn(0.0, 1.0).toFloat(); stamp = System.currentTimeMillis() }
 }
+
+/** One hair strand of the hologram: root on the head, control point, tip, and how much it waves (unit space, head centred at y -0.38). */
+private class HoloStrand(
+    val seed: Float, val alpha: Int, val bright: Boolean,
+    val rx: Float, val ry: Float,
+    val kx: Float, val ky: Float,
+    val tx: Float, val ty: Float,
+    val wv: Float
+)
 
 class OrbView(c: Context) : View(c) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -40,22 +49,18 @@ class OrbView(c: Context) : View(c) {
     private var prefT = 0L
     private var isMale = false
 
-    // hologram: soft body + wavy hair strands drawn in 3 translucent layers
-    private val unitBody = Path()
-    private val bodyDraw = Path()
-    private val figMat = Matrix()
-    private var figMale = false
-    private val strandCount = 56
-    private val strandSteps = 16
-    private val strandPaths = Array(strandCount) { Path() }
-    private val strandSeed = FloatArray(strandCount)
-    private val strandAng = FloatArray(strandCount)
-    private val strandLen = FloatArray(strandCount)
-    private val strandX0 = FloatArray(strandCount)
-    private val strandY0 = FloatArray(strandCount)
-    private val strandAlpha = IntArray(strandCount)
-    private val strandW = FloatArray(strandCount)
-    private var strandsMale = false
+    // hologram: soft smoky figure (hair drawn small and stretched = blur), head, shoulders, dust
+    private val hPath = Path()
+    private val hairPath = Path()
+    private val hairPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+    private val bmpPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private var holoBmp: Bitmap? = null
+    private var hairMale = false
+    private var hairCache: List<HoloStrand> = emptyList()
+    private val lightTone = Color.rgb(225, 252, 255)
+    private val fTone = Color.rgb(80, 205, 225)
+    private val mTone = Color.rgb(70, 225, 190)
+    private val dust = FloatArray(70 * 5)   // x, y, radius, alpha, phase per particle
 
     fun setOn(v: Boolean) { on = v }
 
@@ -71,82 +76,86 @@ class OrbView(c: Context) : View(c) {
             amb[i] = (abs(y) > 0.72f && rnd.nextFloat() < 0.5f) || rnd.nextFloat() < 0.012f
             ph[i] = rnd.nextFloat() * 6.28f
         }
-        buildBody(false)
-        buildStrands(false)
-    }
-
-    /** Soft body silhouette in unit space (head at top, shoulders at bottom). Parts are merged into one clean shape. */
-    private fun buildBody(male: Boolean) {
-        unitBody.reset()
-        val parts = ArrayList<Path>()
-        if (!male) {
-            parts.add(Path().apply { addOval(RectF(-0.21f, -0.62f, 0.21f, -0.20f), Path.Direction.CW) })
-            parts.add(Path().apply { addRect(-0.09f, -0.24f, 0.09f, 0.06f, Path.Direction.CW) })
-            parts.add(Path().apply {
-                moveTo(-0.62f, 1.0f)
-                cubicTo(-0.62f, 0.48f, -0.40f, 0.24f, -0.14f, 0.18f)
-                lineTo(0.14f, 0.18f)
-                cubicTo(0.40f, 0.24f, 0.62f, 0.48f, 0.62f, 1.0f)
-                close()
-            })
-        } else {
-            parts.add(Path().apply { addOval(RectF(-0.20f, -0.60f, 0.20f, -0.20f), Path.Direction.CW) })
-            parts.add(Path().apply { addRect(-0.11f, -0.24f, 0.11f, 0.08f, Path.Direction.CW) })
-            parts.add(Path().apply {
-                moveTo(-0.88f, 1.0f)
-                cubicTo(-0.88f, 0.42f, -0.68f, 0.18f, -0.30f, 0.14f)
-                lineTo(0.30f, 0.14f)
-                cubicTo(0.68f, 0.18f, 0.88f, 0.42f, 0.88f, 1.0f)
-                close()
-            })
+        val dr = java.util.Random(5)
+        for (i in 0 until 70) {
+            dust[i * 5] = (dr.nextFloat() * 2f - 1f) * 1.1f
+            dust[i * 5 + 1] = dr.nextFloat() * 1.9f - 0.8f
+            dust[i * 5 + 2] = 0.5f + dr.nextFloat() * 1.1f
+            dust[i * 5 + 3] = 40f + dr.nextFloat() * 110f
+            dust[i * 5 + 4] = dr.nextFloat() * 6.28f
         }
-        for (q in parts) unitBody.op(q, Path.Op.UNION)
-        figMale = male
+        hairCache = buildStrands(false)
     }
 
-    /** Hair strands: female = long hair falling past the shoulders, male = short cap plus shoulder wisps. */
-    private fun buildStrands(male: Boolean) {
-        val rnd = java.util.Random(if (male) 99L else 31L)
-        for (k in 0 until strandCount) {
-            strandSeed[k] = rnd.nextFloat() * 6.28f
-            strandAlpha[k] = 35 + rnd.nextInt(95)
-            strandW[k] = 0.9f + rnd.nextFloat() * 1.6f
+    /** Hair strands: female = long hair falling from both sides of the head; male = short cap plus shoulder wisps. */
+    private fun buildStrands(male: Boolean): List<HoloStrand> {
+        val r = java.util.Random(if (male) 99L else 31L)
+        val out = ArrayList<HoloStrand>()
+        val count = if (male) 45 else 90
+        for (k in 0 until count) {
+            val seed = r.nextFloat() * 6.283f
+            val alpha = 60 + r.nextInt(160)
+            val bright = r.nextFloat() < 0.25f
             if (!male) {
-                val a = (PI * (1.02 + rnd.nextDouble() * 0.96)).toFloat()
-                strandX0[k] = cos(a) * 0.20f
-                strandY0[k] = -0.42f + sin(a) * 0.20f
-                strandAng[k] = cos(a)
-                strandLen[k] = 0.80f + rnd.nextFloat() * 0.55f
-            } else if (k % 3 != 0) {
-                val a = (PI * (1.08 + rnd.nextDouble() * 0.84)).toFloat()
-                strandX0[k] = cos(a) * 0.18f
-                strandY0[k] = -0.44f + sin(a) * 0.18f
-                strandAng[k] = cos(a)
-                strandLen[k] = 0.16f + rnd.nextFloat() * 0.22f
+                val phi = if (r.nextBoolean()) PI * (1.0 + r.nextDouble() * 0.25) else PI * (1.75 + r.nextDouble() * 0.25)
+                val cs = cos(phi).toFloat(); val sn = sin(phi).toFloat()
+                val side = if (cs < 0f) -1f else 1f
+                out.add(HoloStrand(seed, alpha, bright,
+                    cs * 0.22f, -0.38f + sn * 0.26f,
+                    side * (0.36f + r.nextFloat() * 0.10f), -0.05f + sn * 0.05f,
+                    side * (0.40f + r.nextFloat() * 0.34f), 0.30f + r.nextFloat() * 0.95f,
+                    0.03f + r.nextFloat() * 0.05f))
             } else {
-                val side = if (rnd.nextBoolean()) 1f else -1f
-                strandX0[k] = side * (0.30f + rnd.nextFloat() * 0.45f)
-                strandY0[k] = 0.18f + rnd.nextFloat() * 0.10f
-                strandAng[k] = side
-                strandLen[k] = 0.45f + rnd.nextFloat() * 0.45f
+                val phi = PI * (1.10 + r.nextDouble() * 0.80)
+                val cs = cos(phi).toFloat(); val sn = sin(phi).toFloat()
+                out.add(HoloStrand(seed, alpha, bright,
+                    cs * 0.20f, -0.38f + sn * 0.25f,
+                    cs * 0.26f, -0.38f + sn * 0.24f,
+                    cs * 0.24f, -0.38f + sn * 0.27f + 0.05f + r.nextFloat() * 0.04f,
+                    0.03f + r.nextFloat() * 0.05f))
             }
         }
-        strandsMale = male
+        if (male) {
+            for (k in 0 until 10) {
+                val side = if (k % 2 == 1) 1f else -1f
+                out.add(HoloStrand(r.nextFloat() * 6.283f, 80 + r.nextInt(120), r.nextFloat() < 0.3f,
+                    side * 0.18f, -0.26f,
+                    side * 0.28f, -0.02f,
+                    side * (0.5f + r.nextFloat() * 0.2f), 0.4f + r.nextFloat() * 0.45f,
+                    0.04f))
+            }
+        }
+        return out
     }
 
-    /** One wavy strand: sways sideways, and the tip moves more than the root, like hair in air. */
-    private fun buildStrandPath(k: Int, path: Path, ox: Float, oy: Float, sc: Float, t: Long, phase: Float) {
-        path.reset()
-        val sd = strandSeed[k]
-        val len = strandLen[k]
-        val dirX = strandAng[k]
-        for (j in 0..strandSteps) {
-            val u = j / strandSteps.toFloat()
-            val x = strandX0[k] + dirX * 0.22f * u + sin(t / 420f + sd + phase + u * 4f) * (0.03f + smooth * 0.05f) * u
-            val y = strandY0[k] + len * u + sin(t / 650f + phase * 1.3f + sd + x * 6f) * 0.012f * u
-            val px = ox + x * sc
-            val py = oy + y * sc
-            if (j == 0) path.moveTo(px, py) else path.lineTo(px, py)
+    /** One side (sg = -1 left, +1 right) of the shoulders, from the neck down to the bottom edge. */
+    private fun sidePath(out: Path, sg: Float, male: Boolean, cx: Float, cy: Float, s: Float) {
+        val bx = if (male) 0.68f else 0.80f
+        out.reset()
+        out.moveTo(cx + sg * 0.085f * s, cy - 0.22f * s)
+        out.lineTo(cx + sg * 0.085f * s, cy + 0.02f * s)
+        if (male) {
+            out.cubicTo(cx + sg * 0.24f * s, cy + 0.09f * s, cx + sg * 0.46f * s, cy + 0.16f * s, cx + sg * 0.54f * s, cy + 0.46f * s)
+            out.cubicTo(cx + sg * 0.60f * s, cy + 0.66f * s, cx + sg * 0.66f * s, cy + 0.88f * s, cx + sg * bx * s, cy + 1.25f * s)
+        } else {
+            out.cubicTo(cx + sg * 0.22f * s, cy + 0.10f * s, cx + sg * 0.42f * s, cy + 0.20f * s, cx + sg * 0.60f * s, cy + 0.52f * s)
+            out.cubicTo(cx + sg * 0.70f * s, cy + 0.74f * s, cx + sg * 0.76f * s, cy + 0.90f * s, cx + sg * bx * s, cy + 1.25f * s)
+        }
+    }
+
+    /** One strand as a wavy curve. full = also sway the root end (the animated strands), otherwise only the wave. */
+    private fun strandPath(out: Path, st: HoloStrand, phase: Float, t: Long, full: Boolean, cx: Float, cy: Float, s: Float, sm: Float) {
+        out.reset()
+        for (j in 0..16) {
+            val uu = j / 16f
+            val a = (1f - uu) * (1f - uu); val b = 2f * (1f - uu) * uu; val c = uu * uu
+            var x = a * st.rx + b * st.kx + c * st.tx
+            var y = a * st.ry + b * st.ky + c * st.ty
+            if (full) x += sin(t / 420.0 + st.seed + phase + uu * 3.2).toFloat() * (0.02f + sm * 0.03f) * uu
+            x += sin(uu * 6.0 + st.seed + phase + t / 700.0).toFloat() * st.wv * uu
+            if (full) y += sin(t / 650.0 + phase * 1.3f + st.seed + x * 5f).toFloat() * 0.01f * uu
+            val px = cx + x * s; val py = cy + y * s
+            if (j == 0) out.moveTo(px, py) else out.lineTo(px, py)
         }
     }
 
@@ -155,68 +164,128 @@ class OrbView(c: Context) : View(c) {
     private fun mix(a: Int, b: Int, f: Float) = Color.rgb(
         (Color.red(a) + (Color.red(b) - Color.red(a)) * f).toInt(), (Color.green(a) + (Color.green(b) - Color.green(a)) * f).toInt(), (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * f).toInt())
 
-    private fun drawFigure(cv: Canvas, w: Float, h: Float, t: Long, col: Int, dim: Float) {
-        if (figMale != isMale) buildBody(isMale)
-        if (strandsMale != isMale) buildStrands(isMale)
-        val s = min(w * 0.36f, h * 0.44f)
-        val cx = w / 2f + sin(t / 2300f) * s * 0.015f
-        val cy = h * 0.50f
-        val sc = s * (1f + 0.01f * sin(t / 1400f)) * (1f + smooth * 0.03f)
-        val u = max(0.7f, s / 150f)
-        val base = if (isMale) Color.rgb(60, 230, 190) else Color.rgb(90, 200, 255)
-        val tone = mix(base, col, 0.35f)
-
-        // 1. soft halo behind the figure
-        val haloY = cy - s * 0.15f
+    /** Soft round glow: a radial gradient that fades to nothing. */
+    private fun blob(cv: Canvas, x: Float, y: Float, r: Float, c: Int, a: Float) {
         glow.style = Paint.Style.FILL
-        glow.shader = RadialGradient(cx, haloY, s * 1.2f,
-            intArrayOf(rgba(tone, (60f + smooth * 70f) * dim), rgba(tone, 0f)), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
-        cv.drawCircle(cx, haloY, s * 1.2f, glow)
+        glow.shader = RadialGradient(x, y, r, intArrayOf(rgba(c, a), rgba(c, 0f)), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
+        cv.drawCircle(x, y, r, glow)
         glow.shader = null
+    }
 
-        // 2. body: very translucent gradient, no hard outline
-        figMat.reset()
-        figMat.setScale(sc, sc)
-        figMat.postTranslate(cx, cy)
-        unitBody.transform(figMat, bodyDraw)
+    private fun drawFigure(cv: Canvas, w: Float, h: Float, t: Long, dim: Float) {
+        if (hairMale != isMale) { hairCache = buildStrands(isMale); hairMale = isMale }
+        val male = isMale
+        val tone = if (male) mTone else fTone
+        val s = min(w * 0.36f, h * 0.44f)
+        val cx = w / 2f
+        val cy = h * 0.5f + 0.05f * s
+        val u = max(0.7f, s / 150f)
+        fun xx(v: Float) = cx + v * s
+        fun yy(v: Float) = cy + v * s
+
+        // 1. faint background grid
+        p.style = Paint.Style.STROKE; p.strokeWidth = 1f; p.color = rgba(tone, 9f * dim)
+        for (i in -7..7) cv.drawLine(xx(i * 0.2f), 0f, xx(i * 0.2f), h, p)
+        for (j in -9..9) cv.drawLine(0f, yy(j * 0.2f), w, yy(j * 0.2f), p)
+
+        // 2. soft haze instead of hard outlines
+        blob(cv, cx, yy(-0.15f), 1.5f * s, tone, 34f * dim)
+        val haze = arrayOf(
+            floatArrayOf(-0.5f, 0.25f, 0.35f, 20f), floatArrayOf(0.5f, 0.25f, 0.35f, 20f),
+            floatArrayOf(-0.6f, 0.7f, 0.3f, 12f), floatArrayOf(0.6f, 0.7f, 0.3f, 12f),
+            floatArrayOf(0f, -0.62f, 0.4f, 14f))
+        for (b in haze) blob(cv, xx(b[0]), yy(b[1]), b[2] * s, tone, b[3] * dim * (0.8f + smooth * 0.6f))
+
+        // 3. shoulders: soft gradient that fades toward the bottom
         p.style = Paint.Style.FILL
-        p.shader = LinearGradient(0f, cy - 0.7f * sc, 0f, cy + 1.0f * sc,
-            intArrayOf(rgba(tone, (46f + smooth * 30f) * dim), rgba(base, 6f * dim)), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
-        cv.drawPath(bodyDraw, p)
+        p.shader = LinearGradient(0f, yy(-0.2f), 0f, yy(1.25f),
+            intArrayOf(rgba(tone, 40f * dim), rgba(tone, 14f * dim), rgba(tone, 0f)), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+        for (sg in floatArrayOf(-1f, 1f)) {
+            sidePath(hPath, sg, male, cx, cy, s)
+            hPath.lineTo(xx(0f), yy(1.25f)); hPath.lineTo(xx(0f), yy(-0.22f)); hPath.close()
+            cv.drawPath(hPath, p)
+        }
         p.shader = null
 
-        // 3. wavy strands in 3 layers (back, middle, front), each with its own phase -> depth and motion
-        p.style = Paint.Style.STROKE
-        p.strokeCap = Paint.Cap.ROUND
-        for (layer in 0..2) {
-            val lsc = sc * (1.05f - layer * 0.035f)
-            val lox = cx + (layer - 1) * 0.025f * s
-            val loy = cy + (1 - layer) * 0.012f * s
-            val la = if (layer == 1) 1f else 0.55f
-            val phase = layer * 1.9f
-            for (k in 0 until strandCount) {
-                buildStrandPath(k, strandPaths[k], lox, loy, lsc, t, phase)
-                p.strokeWidth = strandW[k] * u
-                p.color = rgba(tone, strandAlpha[k] * la * dim)
-                cv.drawPath(strandPaths[k], p)
+        // 4. head: dark silhouette, no outline
+        hPath.reset()
+        hPath.addOval(RectF(xx(-0.21f), yy(-0.63f), xx(0.21f), yy(-0.13f)), Path.Direction.CW)
+        glow.style = Paint.Style.FILL
+        glow.shader = RadialGradient(xx(0.1f), yy(-0.4f), 0.3f * s,
+            intArrayOf(Color.argb((200 * dim).toInt(), 10, 44, 56), Color.argb((40 * dim).toInt(), 8, 28, 38)),
+            floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
+        cv.drawPath(hPath, glow)
+        glow.shader = null
+
+        // 5. bright glow on one side of the face, and a soft rim light down the right edge
+        glow.shader = RadialGradient(xx(0.14f), yy(-0.42f), 0.24f * s,
+            intArrayOf(rgba(lightTone, 170f * dim), rgba(tone, 70f * dim), rgba(tone, 0f)),
+            floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+        cv.drawCircle(xx(0.14f), yy(-0.42f), 0.24f * s, glow)
+        glow.shader = null
+        hPath.reset()
+        hPath.addArc(RectF(xx(-0.21f), yy(-0.63f), xx(0.21f), yy(-0.13f)), -69f, 126f)
+        p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND
+        p.strokeWidth = 7f * u; p.color = rgba(tone, 16f * dim); cv.drawPath(hPath, p)
+        p.strokeWidth = 1.8f * u; p.color = rgba(lightTone, 70f * dim); cv.drawPath(hPath, p)
+
+        // 6. hair: drawn at 1/4 size into a bitmap and stretched back up, which gives the soft smoky blur
+        val bw = max(1, (w / 4f).toInt()); val bh = max(1, (h / 4f).toInt())
+        val bmp = holoBmp?.takeIf { it.width == bw && it.height == bh }
+            ?: Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888).also { holoBmp = it }
+        bmp.eraseColor(Color.TRANSPARENT)
+        val oc = Canvas(bmp)
+        oc.save(); oc.scale(0.25f, 0.25f)
+        val passW = floatArrayOf(8f, 4.5f, 2.2f, 0.9f)
+        val passA = floatArrayOf(0.045f, 0.09f, 0.2f, 0.6f)
+        for (layer in arrayOf(floatArrayOf(0.5f, 0f), floatArrayOf(1f, 2.4f))) {
+            val la = layer[0]; val phase = layer[1]
+            for (st in hairCache) {
+                strandPath(hairPath, st, phase, t, true, cx, cy, s, smooth)
+                for (k in 0 until 4) {
+                    hairPaint.color = rgba(if (st.bright && passW[k] < 3f) lightTone else tone, passA[k] * 255f * (st.alpha / 255f) * la * dim)
+                    hairPaint.strokeWidth = passW[k] * u
+                    oc.drawPath(hairPath, hairPaint)
+                }
+            }
+        }
+        oc.restore()
+        bmpPaint.alpha = 242; cv.drawBitmap(bmp, null, RectF(0f, 0f, w, h), bmpPaint)
+        bmpPaint.alpha = 89; cv.drawBitmap(bmp, null, RectF(0f, 0f, w, h), bmpPaint)
+
+        // 7. sharp thin highlights on some strands, so the hair keeps detail
+        for (st in hairCache) {
+            if (!st.bright) continue
+            strandPath(hairPath, st, 0f, t, false, cx, cy, s, smooth)
+            hairPaint.color = rgba(lightTone, st.alpha * 0.35f * dim); hairPaint.strokeWidth = 0.8f * u
+            cv.drawPath(hairPath, hairPaint)
+        }
+
+        // 8. chest sweep: soft bright swoosh across the upper chest
+        val sweepY = floatArrayOf(0.55f, 0.70f)
+        val sweepW = floatArrayOf(9f, 3.2f, 1f)
+        val sweepA = floatArrayOf(0.05f, 0.13f, 0.45f)
+        for (yy2 in sweepY) {
+            hPath.reset()
+            hPath.moveTo(xx(-0.78f), yy(yy2))
+            hPath.quadTo(xx(0f), yy(yy2 + 0.2f + 0.02f * sin(t / 900.0).toFloat()), xx(0.78f), yy(yy2))
+            p.style = Paint.Style.STROKE
+            for (k in 0 until 3) {
+                p.strokeWidth = sweepW[k] * u
+                p.color = rgba(if (sweepW[k] < 2f) lightTone else tone, sweepA[k] * 255f * dim * (0.8f + smooth * 0.5f))
+                cv.drawPath(hPath, p)
             }
         }
 
-        // 4. bright face highlight (where the eyes would be)
-        val fx = cx + 0.06f * sc
-        val fy = cy - 0.44f * sc
-        glow.style = Paint.Style.FILL
-        glow.shader = RadialGradient(fx, fy, 0.16f * sc,
-            intArrayOf(rgba(Color.rgb(230, 250, 255), 170f * dim), rgba(tone, 0f)), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
-        cv.drawCircle(fx, fy, 0.16f * sc, glow)
-        glow.shader = null
-
-        // 5. faint scan line
-        val scanY = cy + (-0.85f + ((t / 2600f) % 1f) * 1.9f) * sc
-        p.style = Paint.Style.STROKE
-        p.strokeWidth = 1.5f * u
-        p.color = rgba(tone, 70f * dim)
-        cv.drawLine(cx - 0.9f * sc, scanY, cx + 0.9f * sc, scanY, p)
+        // 9. dust particles drifting in the air
+        p.style = Paint.Style.FILL
+        for (i in 0 until 70) {
+            val dph = dust[i * 5 + 4]
+            val x = dust[i * 5] + sin(t / 3000.0 + dph).toFloat() * 0.03f
+            val y = dust[i * 5 + 1] + sin(t / 2500.0 + dph).toFloat() * 0.04f
+            p.color = rgba(tone, dust[i * 5 + 3] * dim)
+            cv.drawCircle(xx(x), yy(y), dust[i * 5 + 2] * u, p)
+        }
         p.style = Paint.Style.FILL
     }
 
@@ -253,7 +322,7 @@ class OrbView(c: Context) : View(c) {
         panelBg.setBounds(0, 0, width, height)
         panelBg.draw(cv)
 
-        if (!sphere) drawFigure(cv, w, h, t, col, dim) else {
+        if (!sphere) drawFigure(cv, w, h, t, dim) else {
             val cx = w / 2; val cy = h * 0.44f
             val base = min(w, h) * 0.255f
             ang += (0.28f + smooth * 1.6f + (if (st == "thinking") 0.7f else 0f)) * dt
