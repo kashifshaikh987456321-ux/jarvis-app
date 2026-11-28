@@ -315,7 +315,7 @@ class OrbView(c: Context) : View(c) {
         if (t - prefT > 1000) {
             prefT = t
             val sp = try { context.getSharedPreferences("jarvis", 0) } catch (e: Exception) { null }
-            sphere = sp?.getBoolean("orb_sphere", true) ?: true
+            sphere = true
             isMale = (sp?.getString("gender", "female") ?: "female") == "male"
         }
         // dark cut-corner panel so the glow shows up

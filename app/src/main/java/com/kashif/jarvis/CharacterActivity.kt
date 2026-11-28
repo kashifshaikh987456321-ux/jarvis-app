@@ -8,7 +8,6 @@ class CharacterActivity : Page() {
     override fun build() {
         check("Use Gemini voice (turn off for the phone voice)", "gvoice", true)
         check("My Gemini billing is Tier 1 (more voice replies per day)", "tier1", false)
-        check("Show the sphere (turn off for the hologram figure)", "orb_sphere", true)
         title("Choose a voice")
         val all = GeminiVoice.FEMALE + GeminiVoice.MALE
         val names = GeminiVoice.FEMALE.mapIndexed { i, n -> "Female ${i + 1} - $n" } + GeminiVoice.MALE.mapIndexed { i, n -> "Male ${i + 1} - $n" }
