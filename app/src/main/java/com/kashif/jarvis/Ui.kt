@@ -29,7 +29,7 @@ object Ui {
 }
 
 /** Panel with chamfered (cut) corners, a soft gradient and straight bright corner marks, like the reference. */
-class PanelBg(private val fill: Int, private val stroke: Int, private val cut: Float, private val marks: Boolean = true) : Drawable() {
+class PanelBg(private val fill: Int, private val stroke: Int, private val cut: Float, private val marks: Boolean = true, private val cutBottomRight: Boolean = false) : Drawable() {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     override fun draw(c: Canvas) {
         val r = bounds
@@ -37,7 +37,12 @@ class PanelBg(private val fill: Int, private val stroke: Int, private val cut: F
         val k = cut
         // box type from the second reference: top-left corner cut, square other corners
         val path = Path().apply {
-            moveTo(l, b); lineTo(l, t + k); lineTo(l + k, t); lineTo(rr, t); lineTo(rr, b); close()
+            if (cutBottomRight) {
+                // center box from the latest reference: bottom-right corner cut instead
+                moveTo(l, t); lineTo(rr, t); lineTo(rr, b - k); lineTo(rr - k, b); lineTo(l, b); close()
+            } else {
+                moveTo(l, b); lineTo(l, t + k); lineTo(l + k, t); lineTo(rr, t); lineTo(rr, b); close()
+            }
         }
         p.style = Paint.Style.FILL
         p.shader = LinearGradient(0f, t, 0f, b, Ui.tint(fill, 255), Color.argb(255, max(0, Color.red(fill) - 3), max(0, Color.green(fill) - 8), max(0, Color.blue(fill) - 10)), Shader.TileMode.CLAMP)
@@ -159,13 +164,17 @@ class LinesView(c: Context, private val colors: IntArray) : View(c) {
         val n = colors.size
         for (i in 0 until n) {
             val y = h * (i + 0.5f) / n
-            val ty = h / 2f + (i - 1.5f) * 9f
+            // each line enters the orb panel at its own height, spread out like the reference
+            val ty = h / 2f + (i - 1.5f) * h * 0.036f
             val path = Path()
             path.moveTo(0f, y); path.lineTo(w * 0.28f, y); path.lineTo(w * 0.62f, ty); path.lineTo(w, ty)
             p.color = Ui.tint(colors[i], 50); p.strokeWidth = 9f; cv.drawPath(path, p)
             p.color = colors[i]; p.strokeWidth = 2.6f; cv.drawPath(path, p)
             dot.color = colors[i]
-            cv.drawCircle(0f, y, 5f, dot); cv.drawCircle(w * 0.28f, y, 4f, dot); cv.drawCircle(w * 0.62f, ty, 4f, dot)
+            // dots at the tab edge, at the bends and at the orb panel edge (fully visible, not clipped)
+            val den = resources.displayMetrics.density
+            cv.drawCircle(3f * den, y, 3.5f * den, dot); cv.drawCircle(w * 0.28f, y, 4f, dot); cv.drawCircle(w * 0.62f, ty, 4f, dot)
+            cv.drawCircle(w - 3f * den, ty, 3.5f * den, dot)
             // data flowing along the line: moving dashes + a glowing comet pulse
             val t = (System.currentTimeMillis() % 100000L) / 1000f
             val pm = PathMeasure(path, false); val len = pm.length
@@ -183,8 +192,7 @@ class LinesView(c: Context, private val colors: IntArray) : View(c) {
             pm.getPosTan(len * ph, pos, null)
             dot.color = Ui.tint(colors[i], 90); cv.drawCircle(pos[0], pos[1], 9f, dot)
         }
-        dot.color = Ui.tint(Ui.CYAN, 60); cv.drawCircle(w, h / 2f, 13f, dot)
-        dot.color = Ui.CYAN; cv.drawCircle(w, h / 2f, 6f, dot)
+        // the cyan dot at the orb panel edge is drawn by MainActivity, so it is not clipped here
         postInvalidateOnAnimation()
     }
 }
@@ -201,6 +209,11 @@ class NodeView(c: Context, private val label: String, private val color: Int, pr
         cv.drawPath(path, p); p.shader = null
         p.style = Paint.Style.STROKE; p.strokeWidth = 4f; p.color = Ui.tint(color, 30); cv.drawPath(path, p)
         p.strokeWidth = 1.6f; p.color = Ui.tint(color, 230); cv.drawPath(path, p)
+        // glowing dot inside the tab, near its right edge, where its line starts (like the reference)
+        val dx = w - h * 0.2f; val dy = h / 2f
+        p.style = Paint.Style.FILL; p.shader = null
+        p.color = Ui.tint(color, 70); cv.drawCircle(dx, dy, h * 0.13f, p)
+        p.color = color; cv.drawCircle(dx, dy, h * 0.055f, p)
         // icon box
         // icon box, sized and inset like the reference; its top-left corner stays inside the chamfer
         val s = h * 0.7f; val ix = h * 0.2f; val iy = (h - s) / 2f

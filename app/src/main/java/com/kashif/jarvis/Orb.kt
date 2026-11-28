@@ -44,7 +44,7 @@ class OrbView(c: Context) : View(c) {
     private var lastT = 0L
     private var smooth = 0f
     private var on = false
-    private val panelBg = PanelBg(Color.rgb(8, 20, 33), Color.rgb(40, 150, 160), 34f)
+    private val panelBg = PanelBg(Color.rgb(8, 20, 33), Color.rgb(40, 150, 160), 34f, marks = false, cutBottomRight = true)
     private var sphere = true
     private var prefT = 0L
     private var isMale = false

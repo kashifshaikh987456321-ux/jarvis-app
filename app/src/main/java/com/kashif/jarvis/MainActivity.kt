@@ -53,7 +53,7 @@ class MainActivity : Activity() {
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(LogoView(this), lp(d(26), d(26)))
         head.addView(TextView(this).apply { text = "JARVIS"; textSize = 14f; typeface = Ui.MONO; setTextColor(Ui.TEXT); letterSpacing = 0.22f; setPadding(d(8), 0, 0, 0) })
-        head.addView(TextView(this).apply { text = "v68"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.DIM); setPadding(d(8), d(3), 0, 0) })
+        head.addView(TextView(this).apply { text = "v70"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.DIM); setPadding(d(8), d(3), 0, 0) })
         head.addView(View(this), lp(0, 1, 1f))
         statusView = TextView(this).apply { textSize = 9.5f; typeface = Ui.MONO; letterSpacing = 0.1f; setPadding(d(10), d(3), d(10), d(3)) }
         head.addView(statusView)
@@ -81,14 +81,57 @@ class MainActivity : Activity() {
             visibility = View.GONE
             setOnClickListener { stopService(Intent(this@MainActivity, JarvisService::class.java)) }
         }
+        // status pill at the bottom of the orb panel, like the reference ("Opening the voice channel...")
+        val statusPill = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(d(10), d(4), d(4), d(4))
+            background = Ui.box(this@MainActivity, Color.argb(235, 10, 18, 26), Ui.tint(Ui.CYAN, 80), 14)
+            visibility = View.GONE
+            addView(TextView(this@MainActivity).apply {
+                text = "⋯ Opening the voice channel..."; textSize = 8.5f; typeface = Ui.MONO; setTextColor(Ui.TEXT)
+                maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(TextView(this@MainActivity).apply {
+                text = "✕"; textSize = 10f; setTextColor(Ui.DIM); gravity = Gravity.CENTER
+                setPadding(d(6), 0, d(6), 0)
+                setOnClickListener { (parent as View).visibility = View.GONE }
+            })
+        }
         val orbFrame = FrameLayout(this).apply {
             addView(orb, FrameLayout.LayoutParams(-1, -1))
             // small dot where the connector lines end, like the reference
             addView(View(this@MainActivity).apply { background = Ui.box(this@MainActivity, Ui.CYAN, Ui.CYAN, 3) },
                 FrameLayout.LayoutParams(d(5), d(5), Gravity.START or Gravity.CENTER_VERTICAL).apply { marginStart = d(6) })
+            addView(statusPill, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(d(10), 0, d(10), d(12)) })
         }
         hub.addView(orbFrame, lp(0, hubH, 0.5f))
-        col.addView(hub, lp(-1, -2).apply { topMargin = d(10) })
+        // top row over the orb panel: "new | classic" toggle and gear, like the reference
+        val seg = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(d(3), d(3), d(3), d(3))
+            background = Ui.box(this@MainActivity, Color.argb(230, 10, 18, 26), Ui.tint(Ui.CYAN, 70), 12)
+            addView(TextView(this@MainActivity).apply {
+                text = "● new"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.TEXT)
+                setPadding(d(9), d(3), d(9), d(3))
+                background = Ui.box(this@MainActivity, Color.rgb(36, 46, 54), Color.TRANSPARENT, 9)
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = "● classic"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.DIM)
+                setPadding(d(9), d(3), d(9), d(3))
+            })
+        }
+        val gear = TextView(this).apply {
+            text = "⚙"; textSize = 13f; gravity = Gravity.CENTER; setTextColor(Ui.CYAN)
+            background = Ui.box(this@MainActivity, Color.argb(230, 10, 18, 26), Ui.CYAN, 9)
+        }
+        val modeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        modeRow.addView(seg, lp(-2, -2))
+        modeRow.addView(gear, lp(d(30), d(30)).apply { marginStart = d(6) })
+        val modeLine = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        modeLine.addView(View(this), lp(0, 1, 0.5f))
+        modeLine.addView(modeRow, lp(0, -2, 0.5f))
+        col.addView(modeLine, lp(-1, -2).apply { topMargin = d(8) })
+        col.addView(hub, lp(-1, -2).apply { topMargin = d(4) })
         // TERMINATE sits under the orb panel, like the reference, not on the orb
         col.addView(termBtn, lp(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = d(8) })
 
@@ -97,6 +140,7 @@ class MainActivity : Activity() {
             textSize = 11.5f; typeface = Ui.MONO; setTextColor(Ui.TEXT); isAllCaps = true; letterSpacing = 0.2f
             setOnClickListener {
                 if (!isRunning()) {
+                    statusPill.visibility = View.VISIBLE
                     if ((prefs.getString("key", "") ?: "").isBlank()) Toast.makeText(this@MainActivity, "Add your Gemini key in Settings first", Toast.LENGTH_LONG).show()
                     try { startForegroundService(Intent(this@MainActivity, JarvisService::class.java).putExtra("manual", true).putExtra("t", System.currentTimeMillis())) } catch (e: Exception) { Logx.add("Start fail: ${e.javaClass.simpleName}") }
                 } else {
@@ -197,6 +241,7 @@ class MainActivity : Activity() {
                 val on = isRunning()
                 orb.setOn(on)
                 termBtn.visibility = if (on) View.VISIBLE else View.GONE
+                if (on) statusPill.visibility = View.GONE
                 statusView.text = if (on) "● ONLINE" else "○ OFFLINE"
                 statusView.setTextColor(if (on) Ui.GREEN else Ui.DIM)
                 statusView.background = Ui.box(this@MainActivity, Ui.tint(if (on) Ui.GREEN else Ui.DIM, 25), if (on) Ui.GREEN else Ui.DIM, 16)
