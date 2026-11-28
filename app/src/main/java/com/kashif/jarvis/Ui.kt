@@ -59,6 +59,41 @@ class PanelBg(private val fill: Int, private val stroke: Int, private val cut: F
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
+/**
+ * Angled tag shapes from the reference image.
+ * shape 0: slanted left edge, straight right edge. shape 1: parallelogram. shape 2: notched right edge.
+ */
+fun tagPath(l: Float, t: Float, r: Float, b: Float, shape: Int, c: Float): Path {
+    val m = (t + b) / 2f
+    return Path().apply {
+        moveTo(l + c, t)
+        lineTo(r, t)
+        when (shape) {
+            1 -> { lineTo(r - c, b); lineTo(l, b) }
+            2 -> { lineTo(r - c, m); lineTo(r, b); lineTo(l, b) }
+            else -> { lineTo(r, b); lineTo(l, b) }
+        }
+        close()
+    }
+}
+
+/** Background drawable with one of the angled tag shapes. */
+class TagBg(private val fill: Int, private val stroke: Int, private val shape: Int, private val cut: Float) : Drawable() {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    override fun draw(c: Canvas) {
+        val r = bounds
+        val path = tagPath(r.left + 2f, r.top + 2f, r.right - 2f, r.bottom - 2f, shape, cut)
+        p.style = Paint.Style.FILL; p.color = fill
+        c.drawPath(path, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 2.4f; p.color = stroke
+        c.drawPath(path, p)
+    }
+    override fun setAlpha(a: Int) {}
+    override fun setColorFilter(f: ColorFilter?) {}
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
+
 /** Screen background: deep space gradient with stars and subtle cyan nebula glow. */
 class BgDrawable : Drawable() {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -148,7 +183,8 @@ class NodeView(c: Context, private val label: String, private val color: Int, pr
     override fun onDraw(cv: Canvas) {
         val w = width.toFloat(); val h = height.toFloat()
         val cut = h * 0.28f
-        val path = Path().apply { addRoundRect(RectF(1f, 1f, w - 1f, h - 1f), cut, cut, Path.Direction.CW) }
+        val shape = if (kind == 2) 2 else if (kind == 1) 1 else 0
+        val path = tagPath(1f, 1f, w - 1f, h - 1f, shape, cut * 0.9f)
         p.style = Paint.Style.FILL
         p.shader = LinearGradient(0f, 0f, w, 0f, Ui.tint(color, 120), Ui.tint(color, 30), Shader.TileMode.CLAMP)
         cv.drawPath(path, p); p.shader = null

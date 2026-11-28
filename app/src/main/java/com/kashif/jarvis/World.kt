@@ -1,8 +1,6 @@
 package com.kashif.jarvis
 
-import android.app.Dialog
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -10,25 +8,19 @@ import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
-import android.graphics.Typeface
-import android.net.Uri
-import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
-import android.widget.FrameLayout
-import android.widget.TextView
-import android.widget.Toast
 import kotlin.math.*
 
 private const val RAD = 57.29578f
 
 /**
- * Earth texture: real-looking land and ocean on an equirectangular map (0.5 degree cells),
- * built once from simplified continent outlines plus soft clouds.
+ * Earth texture (equirectangular): smooth natural land, deserts, ice, deep ocean and soft clouds.
+ * Built once from simplified continent outlines plus 3D noise on the sphere (no seams, no blocks).
  */
 private object Earth {
-    const val W = 720
-    const val H = 360
+    const val W = 640
+    const val H = 320
 
     private val POLYS: List<FloatArray> = listOf(
         intArrayOf(-168,66,-156,71,-140,70,-128,70,-115,68,-95,68,-85,69,-80,63,-94,59,-92,56,-82,55,-78,60,-77,62,-70,60,-64,60,-60,55,-56,52,-66,45,-70,42,-76,38,-76,35,-81,31,-80,26,-82,27,-84,30,-89,30,-94,29,-97,26,-97,21,-95,18,-91,19,-90,21,-87,21,-88,16,-84,15,-83,10,-79,9,-77,8,-80,7,-84,9,-88,13,-92,15,-97,16,-105,20,-110,23,-115,30,-117,33,-121,35,-124,40,-124,47,-127,50,-131,55,-138,59,-146,61,-152,59,-158,57,-164,55,-158,58,-165,61,-165,64),
@@ -54,10 +46,50 @@ private object Earth {
 
     val tex: IntArray = build()
 
-    private fun hash(x: Int, y: Int): Float {
-        var h = x * 374761393 + y * 668265263
+    private fun h3(x: Int, y: Int, z: Int): Float {
+        var h = x * 374761393 + y * 668265263 + z * 1442695041
         h = (h xor (h ushr 13)) * 1274126177
-        return ((h xor (h ushr 16)) and 0xffff) / 65535f
+        h = h xor (h ushr 16)
+        return (h and 0xffff) / 65535f
+    }
+
+    /** Smooth 3D value noise, 0..1. */
+    private fun vnoise(x: Float, y: Float, z: Float): Float {
+        val fx = floor(x); val fy = floor(y); val fz = floor(z)
+        val ix = fx.toInt(); val iy = fy.toInt(); val iz = fz.toInt()
+        val tx = x - fx; val ty = y - fy; val tz = z - fz
+        val ux = tx * tx * (3f - 2f * tx)
+        val uy = ty * ty * (3f - 2f * ty)
+        val uz = tz * tz * (3f - 2f * tz)
+        val c000 = h3(ix, iy, iz)
+        val c100 = h3(ix + 1, iy, iz)
+        val c010 = h3(ix, iy + 1, iz)
+        val c110 = h3(ix + 1, iy + 1, iz)
+        val c001 = h3(ix, iy, iz + 1)
+        val c101 = h3(ix + 1, iy, iz + 1)
+        val c011 = h3(ix, iy + 1, iz + 1)
+        val c111 = h3(ix + 1, iy + 1, iz + 1)
+        val x00 = c000 + (c100 - c000) * ux
+        val x10 = c010 + (c110 - c010) * ux
+        val x01 = c001 + (c101 - c001) * ux
+        val x11 = c011 + (c111 - c011) * ux
+        val y0 = x00 + (x10 - x00) * uy
+        val y1 = x01 + (x11 - x01) * uy
+        return y0 + (y1 - y0) * uz
+    }
+
+    private fun fbm(x: Float, y: Float, z: Float, oct: Int): Float {
+        var s = 0f
+        var a = 0.5f
+        var f = 1f
+        var norm = 0f
+        for (o in 0 until oct) {
+            s += a * vnoise(x * f, y * f, z * f)
+            norm += a
+            a *= 0.5f
+            f *= 2.03f
+        }
+        return s / norm
     }
 
     private fun mixC(c1: Int, c2: Int, t: Float): Int {
@@ -69,36 +101,48 @@ private object Earth {
         )
     }
 
-    private fun ocean(lat: Float, n: Float): Int {
-        val warm = 0.5f + 0.5f * cos(lat * 0.017453f)
-        val base = mixC(Color.rgb(12, 62, 140), Color.rgb(24, 98, 176), warm)
-        return mixC(base, Color.rgb(6, 30, 92), n * 0.35f)
+    private fun landColor(lat: Float, px: Float, py: Float, pz: Float): Int {
+        val al = abs(lat)
+        // forests and grassland
+        val bio = fbm(px * 3f + 7f, py * 3f, pz * 3f, 4)
+        val veg = ((bio - 0.48f) * 3f).coerceIn(0f, 1f)
+        var c = mixC(Color.rgb(112, 136, 66), Color.rgb(44, 92, 42), veg)
+        // deserts, strongest in the subtropics
+        val dryN = fbm(px * 3.6f - 5f, py * 3.6f, pz * 3.6f + 9f, 3)
+        val subtrop = (1f - abs(al - 24f) / 20f).coerceIn(0f, 1f)
+        val dry = ((dryN - 0.5f) * 4f + 0.5f).coerceIn(0f, 1f) * (0.25f + 0.75f * subtrop)
+        c = mixC(c, Color.rgb(186, 158, 106), dry)
+        // tundra and then ice near the poles
+        c = mixC(c, Color.rgb(126, 128, 106), (al - 56f) / 12f)
+        c = mixC(c, Color.rgb(236, 242, 246), (al - 68f) / 7f)
+        // fine surface detail
+        val det = fbm(px * 16f, py * 16f, pz * 16f, 2) - 0.5f
+        return if (det >= 0f) mixC(c, Color.WHITE, det * 0.5f) else mixC(c, Color.BLACK, -det * 0.5f)
     }
 
-    private fun land(lat: Float, col: Int, row: Int): Int {
-        val n = hash(col / 9, row / 9)
-        val jit = hash(col, row) - 0.5f
-        var c = mixC(Color.rgb(60, 110, 46), Color.rgb(102, 132, 62), n)
-        c = mixC(c, Color.rgb(136, 108, 72), ((n - 0.42f) * 2.6f).coerceIn(0f, 1f))
-        val a = abs(lat)
-        c = mixC(c, Color.rgb(120, 118, 100), (a - 52f) / 14f)
-        c = mixC(c, Color.rgb(236, 242, 246), (a - 68f) / 6f)
-        return if (jit >= 0f) mixC(c, Color.WHITE, jit * 0.25f) else mixC(c, Color.BLACK, -jit * 0.25f)
+    private fun oceanColor(lat: Float, px: Float, py: Float, pz: Float): Int {
+        val warm = cos(lat / RAD).coerceIn(0f, 1f)
+        val base = mixC(Color.rgb(10, 44, 104), Color.rgb(20, 94, 150), warm * warm)
+        val w = fbm(px * 7f, py * 7f, pz * 7f, 2) - 0.5f
+        return if (w >= 0f) mixC(base, Color.rgb(70, 140, 190), w * 0.5f) else mixC(base, Color.rgb(4, 24, 70), -w * 0.6f)
+    }
+
+    /** How much white cloud covers this point, 0..0.8, soft and patchy. */
+    private fun cloudAmount(px: Float, py: Float, pz: Float): Float {
+        val cl = fbm(px * 2.4f + 3f, py * 2.4f, pz * 2.4f - 2f, 5)
+        return ((cl - 0.52f) / 0.22f).coerceIn(0f, 1f) * 0.8f
     }
 
     private fun build(): IntArray {
-        val t = IntArray(W * H)
-        for (row in 0 until H) {
-            val lat = 90f - (row + 0.5f) / 2f
-            for (col in 0 until W) {
-                t[row * W + col] = ocean(lat, hash(col / 6 + 100, row / 6 + 100))
-            }
-        }
+        val rpd = H / 180f
+        val cpd = W / 360f
+        // 1) land mask from continent outlines (scanline fill, even-odd per outline)
+        val mask = BooleanArray(W * H)
         val xs = FloatArray(128)
         for (poly in POLYS) {
             val n = poly.size / 2
             for (row in 0 until H) {
-                val lat = 90f - (row + 0.5f) / 2f
+                val lat = 90f - (row + 0.5f) / rpd
                 var cnt = 0
                 for (i in 0 until n) {
                     val j = (i + 1) % n
@@ -114,98 +158,47 @@ private object Earth {
                 java.util.Arrays.sort(xs, 0, cnt)
                 var k = 0
                 while (k + 1 < cnt) {
-                    val c0 = ceil((xs[k] + 180f) * 2f - 0.5f).toInt().coerceIn(0, W)
-                    val c1 = floor((xs[k + 1] + 180f) * 2f - 0.5f).toInt().coerceIn(-1, W - 1)
-                    for (c in c0..c1) t[row * W + c] = land(lat, c, row)
+                    val c0 = ceil((xs[k] + 180f) * cpd - 0.5f).toInt().coerceIn(0, W)
+                    val c1 = floor((xs[k + 1] + 180f) * cpd - 0.5f).toInt().coerceIn(-1, W - 1)
+                    for (c in c0..c1) mask[row * W + c] = true
                     k += 2
                 }
             }
         }
-        // soft clouds, blended in white
-        val rnd = java.util.Random(21)
-        for (q in 0 until 70) {
-            val cLat = asin(rnd.nextFloat() * 1.8f - 0.9f) * RAD
-            val cLon = rnd.nextFloat() * 360f - 180f
-            val rad = 3f + rnd.nextFloat() * 8f
-            val strength = 0.35f + rnd.nextFloat() * 0.45f
-            val rowC = ((90f - cLat) * 2f).toInt()
-            val colC = ((cLon + 180f) * 2f).toInt()
-            val rr = (rad * 2f).toInt()
-            val cosL = max(0.3f, cos(cLat / RAD))
-            val rLon = (rad / cosL * 2f).toInt()
-            for (dr in -rr..rr) {
-                val row = rowC + dr
-                if (row < 0 || row >= H) continue
-                val dLat = dr / 2f
-                for (dc in -rLon..rLon) {
-                    val col = Math.floorMod(colC + dc, W)
-                    val dLon = (dc / 2f) * cosL
-                    val d = sqrt(dLat * dLat + dLon * dLon) / rad
-                    if (d >= 1f) continue
-                    val a = strength * (1f - d) * (1f - d)
-                    t[row * W + col] = mixC(t[row * W + col], Color.WHITE, a)
-                }
+        // 2) colour every cell: land or ocean, then soft clouds on top
+        val t = IntArray(W * H)
+        for (row in 0 until H) {
+            val lat = 90f - (row + 0.5f) / rpd
+            val la = lat / RAD
+            for (col in 0 until W) {
+                val lo = ((col + 0.5f) / cpd - 180f) / RAD
+                val cl = cos(la)
+                val px = cl * sin(lo)
+                val py = sin(la)
+                val pz = cl * cos(lo)
+                val i = row * W + col
+                val base = if (mask[i]) landColor(lat, px, py, pz) else oceanColor(lat, px, py, pz)
+                t[i] = mixC(base, Color.WHITE, cloudAmount(px, py, pz))
             }
         }
         return t
     }
 }
 
-/** Country names with a rough centre point (latitude, longitude). */
-private val COUNTRIES = listOf<Triple<String, Float, Float>>(
-    Triple("United States", 39.8f, -98.6f), Triple("Canada", 56.1f, -106.3f), Triple("Mexico", 23.6f, -102.5f),
-    Triple("Cuba", 21.5f, -77.8f), Triple("Greenland", 72.0f, -40.0f), Triple("Iceland", 64.9f, -19.0f),
-    Triple("Brazil", -14.2f, -51.9f), Triple("Argentina", -38.4f, -63.6f), Triple("Chile", -35.7f, -71.5f),
-    Triple("Peru", -9.2f, -75.0f), Triple("Colombia", 4.6f, -74.1f), Triple("Venezuela", 6.4f, -66.6f),
-    Triple("Bolivia", -16.3f, -63.6f), Triple("Paraguay", -23.4f, -58.4f), Triple("Ecuador", -1.8f, -78.2f),
-    Triple("United Kingdom", 55.4f, -3.4f), Triple("Ireland", 53.4f, -8.2f), Triple("France", 46.2f, 2.2f),
-    Triple("Spain", 40.5f, -3.7f), Triple("Portugal", 39.4f, -8.2f), Triple("Germany", 51.2f, 10.5f),
-    Triple("Italy", 41.9f, 12.6f), Triple("Norway", 60.5f, 8.5f), Triple("Sweden", 60.1f, 18.6f),
-    Triple("Finland", 61.9f, 25.7f), Triple("Poland", 51.9f, 19.1f), Triple("Ukraine", 48.4f, 31.2f),
-    Triple("Greece", 39.1f, 21.8f), Triple("Turkey", 38.9f, 35.2f), Triple("Russia", 61.5f, 105.3f),
-    Triple("Kazakhstan", 48.0f, 66.9f), Triple("Mongolia", 46.9f, 103.8f), Triple("China", 35.9f, 104.2f),
-    Triple("Japan", 36.2f, 138.3f), Triple("South Korea", 35.9f, 127.8f), Triple("Saudi Arabia", 23.9f, 45.1f),
-    Triple("UAE", 23.4f, 53.8f), Triple("Israel", 31.0f, 34.9f), Triple("Iran", 32.4f, 53.7f),
-    Triple("Iraq", 33.2f, 43.7f), Triple("Egypt", 26.8f, 30.8f), Triple("Libya", 26.3f, 17.2f),
-    Triple("Algeria", 28.0f, 1.7f), Triple("Morocco", 31.8f, -7.1f), Triple("Nigeria", 9.1f, 8.7f),
-    Triple("Ethiopia", 9.1f, 40.5f), Triple("Kenya", 0.0f, 37.9f), Triple("Tanzania", -6.4f, 34.9f),
-    Triple("South Africa", -30.6f, 22.9f), Triple("Angola", -11.2f, 17.9f), Triple("DR Congo", -4.0f, 21.8f),
-    Triple("Madagascar", -18.8f, 46.9f), Triple("Pakistan", 30.4f, 69.3f), Triple("Afghanistan", 33.9f, 67.7f),
-    Triple("India", 20.6f, 78.9f), Triple("Nepal", 28.4f, 84.1f), Triple("Bangladesh", 23.7f, 90.4f),
-    Triple("Sri Lanka", 7.9f, 80.8f), Triple("Myanmar", 21.9f, 95.9f), Triple("Thailand", 15.9f, 100.9f),
-    Triple("Vietnam", 14.1f, 108.3f), Triple("Malaysia", 4.2f, 101.9f), Triple("Indonesia", -0.8f, 113.9f),
-    Triple("Philippines", 12.9f, 121.8f), Triple("Papua New Guinea", -6.3f, 143.9f), Triple("Australia", -25.3f, 133.8f),
-    Triple("New Zealand", -40.9f, 174.9f), Triple("Antarctica", -80.0f, 0.0f)
-)
-
 /**
- * Globe for the "your world" panel. Draws the Earth texture on a sphere, with a bright blue
- * atmosphere rim. Drag with a finger to spin it; it keeps turning slowly on its own.
- * labels = true (full page): country names are drawn on the globe.
- * A tap (no drag) calls onTap with the screen position.
+ * Globe for the "your world" panel: realistic Earth on a sphere with a bright blue atmosphere rim.
+ * Drag left/right to spin it, drag up/down to tilt it. It keeps turning slowly on its own.
  */
-class GlobeView(c: Context, private val labels: Boolean) : View(c) {
-    var onTap: ((Float, Float) -> Unit)? = null
-
+class GlobeView(c: Context) : View(c) {
     private val dp = c.resources.displayMetrics.density
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val bmpPaint = Paint(Paint.FILTER_BITMAP_FLAG)
-    private val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
-    private val dot = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val used = ArrayList<RectF>()
 
-    private val tilt = 0.3f
-    private val ct = cos(tilt)
-    private val st = sin(tilt)
-    private val step = if (labels) 2f else 1f   // bitmap pixel size on screen
-
-    private var angle = 0f          // rotation, radians
-    private var vel = 0f            // rotation speed, radians per millisecond
+    private var angle = 0f          // spin, radians
+    private var pitch = 0.3f        // tilt (how far the north pole leans toward us), radians
+    private var vel = 0f            // spin speed, radians per millisecond
     private var dragging = false
     private var lastX = 0f
-    private var downX = 0f
-    private var downY = 0f
-    private var moved = false
+    private var lastY = 0f
     private var lastMoveT = 0L
     private var lastT = 0L
     private val autoVel = (2.0 * PI / 30000.0).toFloat()
@@ -214,7 +207,9 @@ class GlobeView(c: Context, private val labels: Boolean) : View(c) {
     private var cy = 0f
     private var r = 0f
 
-    private var built = false
+    private var allocated = false
+    private var builtPitch = 99f
+    private var lastBuildT = 0L
     private var hb = 0
     private var dSize = 0
     private var ox = 0f
@@ -226,48 +221,40 @@ class GlobeView(c: Context, private val labels: Boolean) : View(c) {
     private var pCol = IntArray(0)
     private var pCount = 0
 
-    private var sx = 0f
-    private var sy = 0f
-    private var sz = 0f
-
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         cx = w / 2f
         cy = h / 2f
-        r = min(w, h) * (if (labels) 0.46f else 0.44f)
-        built = false
+        r = min(w, h) * 0.44f
+        allocated = false
+        builtPitch = 99f
         super.onSizeChanged(w, h, ow, oh)
     }
 
-    /** Screen position (sx, sy) and depth (sz, positive = facing us) of a lon/lat point. */
-    private fun project(lonDeg: Float, latDeg: Float) {
-        val la = latDeg / RAD
-        val lo = lonDeg / RAD + angle
-        val cl = cos(la)
-        val x3 = cl * sin(lo)
-        val y3 = sin(la) * ct - cl * cos(lo) * st
-        val z3 = sin(la) * st + cl * cos(lo) * ct
-        sx = cx + r * x3
-        sy = cy - r * y3
-        sz = z3
-    }
-
-    /** For each screen pixel inside the disk, remember its texture row and (unrotated) longitude column. */
-    private fun buildPixels() {
-        hb = ceil(r / step).toInt() + 1
+    private fun allocate() {
+        hb = ceil(r).toInt() + 1
         dSize = 2 * hb
-        ox = cx - hb * step
-        oy = cy - hb * step
+        ox = cx - hb
+        oy = cy - hb
         bmp = Bitmap.createBitmap(dSize, dSize, Bitmap.Config.ARGB_8888)
-        out = IntArray(dSize * dSize)
         val n = dSize * dSize
+        out = IntArray(n)
         pIdx = IntArray(n)
         pRow = IntArray(n)
         pCol = IntArray(n)
+        allocated = true
+    }
+
+    /** For each screen pixel inside the disk, find its texture row and (unspun) longitude column. */
+    private fun mapPixels() {
+        val ct = cos(pitch)
+        val st = sin(pitch)
+        val rpd = Earth.H / 180f
+        val cpd = Earth.W / 360f
         pCount = 0
         for (j in 0 until dSize) {
             for (i in 0 until dSize) {
-                val x = step * ((i + 0.5f) - hb) / r
-                val y = step * (hb - (j + 0.5f)) / r
+                val x = ((i + 0.5f) - hb) / r
+                val y = (hb - (j + 0.5f)) / r
                 val rr = x * x + y * y
                 if (rr > 1f) continue
                 val z = sqrt(1f - rr)
@@ -276,17 +263,17 @@ class GlobeView(c: Context, private val labels: Boolean) : View(c) {
                 val lat = asin(py0) * RAD
                 val lo = atan2(x, pz0) * RAD
                 pIdx[pCount] = j * dSize + i
-                pRow[pCount] = ((90f - lat) * 2f).toInt().coerceIn(0, Earth.H - 1)
-                pCol[pCount] = floor((lo + 180f) * 2f).toInt()
+                pRow[pCount] = ((90f - lat) * rpd).toInt().coerceIn(0, Earth.H - 1)
+                pCol[pCount] = floor((lo + 180f) * cpd).toInt()
                 pCount++
             }
         }
-        built = true
+        builtPitch = pitch
     }
 
     private fun renderGlobe() {
         val b = bmp ?: return
-        val shift = Math.round(angle * RAD * 2f)
+        val shift = Math.round(angle * RAD * (Earth.W / 360f))
         val tex = Earth.tex
         for (k in 0 until pCount) {
             var c = (pCol[k] - shift) % Earth.W
@@ -294,45 +281,6 @@ class GlobeView(c: Context, private val labels: Boolean) : View(c) {
             out[pIdx[k]] = tex[pRow[k] * Earth.W + c]
         }
         b.setPixels(out, 0, dSize, 0, 0, dSize, dSize)
-    }
-
-    private fun drawLabels(cv: Canvas) {
-        used.clear()
-        val fs = 11f * dp
-        tp.textSize = fs
-        for ((name, la, lon) in COUNTRIES) {
-            project(lon, la)
-            if (sz < 0.18f) continue
-            val a = ((sz - 0.18f) / 0.5f).coerceIn(0.25f, 1f)
-            dot.color = Ui.tint(Ui.CYAN, (255 * a).toInt())
-            cv.drawCircle(sx, sy, 2.2f * dp, dot)
-            val w = tp.measureText(name)
-            val rect = RectF(sx - w / 2 - 3 * dp, sy - fs - 3 * dp, sx + w / 2 + 3 * dp, sy + 3 * dp)
-            var clash = false
-            for (u in used) {
-                if (RectF.intersects(u, rect)) { clash = true; break }
-            }
-            if (clash) continue
-            used.add(rect)
-            tp.color = Color.argb((255 * a).toInt(), 240, 248, 252)
-            tp.setShadowLayer(4 * dp, 0f, 0f, Color.argb(220, 2, 10, 20))
-            cv.drawText(name, sx, sy - 4 * dp, tp)
-        }
-    }
-
-    /** Name of the country whose label is under (x, y), or null. */
-    fun countryAt(x: Float, y: Float): String? {
-        var best: String? = null
-        var bestD = 40f * dp
-        for ((name, la, lon) in COUNTRIES) {
-            project(lon, la)
-            if (sz < 0.2f) continue
-            val dx = sx - x
-            val dy = sy - y
-            val d = sqrt(dx * dx + dy * dy)
-            if (d < bestD) { bestD = d; best = name }
-        }
-        return best
     }
 
     override fun onDraw(cv: Canvas) {
@@ -344,7 +292,11 @@ class GlobeView(c: Context, private val labels: Boolean) : View(c) {
             vel += (autoVel - vel) * (1f - exp(-dt / 700f))
             angle += vel * dt
         }
-        if (!built) buildPixels()
+        if (!allocated) allocate()
+        if (abs(pitch - builtPitch) > 0.01f && (builtPitch > 90f || now - lastBuildT > 50L)) {
+            mapPixels()
+            lastBuildT = now
+        }
 
         // atmosphere glow just outside the rim
         p.style = Paint.Style.FILL
@@ -354,9 +306,10 @@ class GlobeView(c: Context, private val labels: Boolean) : View(c) {
         cv.drawCircle(cx, cy, r * 1.16f, p)
         p.shader = null
 
+        // the Earth
         renderGlobe()
         val b = bmp
-        if (b != null) cv.drawBitmap(b, null, RectF(ox, oy, ox + dSize * step, oy + dSize * step), bmpPaint)
+        if (b != null) cv.drawBitmap(b, null, RectF(ox, oy, ox + dSize, oy + dSize), null)
 
         // darker toward the edge so the sphere curves away
         p.style = Paint.Style.FILL
@@ -366,10 +319,11 @@ class GlobeView(c: Context, private val labels: Boolean) : View(c) {
         p.shader = null
 
         // bright rim
-        p.style = Paint.Style.STROKE; p.strokeWidth = 2.5f * dp; p.color = Color.argb(230, 150, 225, 255)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 2.5f * dp
+        p.color = Color.argb(230, 150, 225, 255)
         cv.drawCircle(cx, cy, r, p)
 
-        if (labels) drawLabels(cv)
         postInvalidateOnAnimation()
     }
 
@@ -377,29 +331,26 @@ class GlobeView(c: Context, private val labels: Boolean) : View(c) {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 dragging = true
-                moved = false
-                lastX = e.x; downX = e.x; downY = e.y
+                lastX = e.x
+                lastY = e.y
                 lastMoveT = System.currentTimeMillis()
                 parent?.requestDisallowInterceptTouchEvent(true)
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
                 val now = System.currentTimeMillis()
-                val d = (e.x - lastX) * 0.009f
+                val dx = e.x - lastX
+                val dy = e.y - lastY
                 lastX = e.x
-                angle += d
-                vel = (d / max(1L, now - lastMoveT).toFloat()).coerceIn(-0.0015f, 0.0015f)
+                lastY = e.y
+                val spin = dx * 0.009f
+                angle += spin
+                pitch = (pitch + dy * 0.006f).coerceIn(-1.3f, 1.3f)
+                vel = (spin / max(1L, now - lastMoveT).toFloat()).coerceIn(-0.0015f, 0.0015f)
                 lastMoveT = now
-                if (abs(e.x - downX) + abs(e.y - downY) > 16f * dp) moved = true
                 return true
             }
-            MotionEvent.ACTION_UP -> {
-                dragging = false
-                parent?.requestDisallowInterceptTouchEvent(false)
-                if (!moved) onTap?.invoke(e.x, e.y)
-                return true
-            }
-            MotionEvent.ACTION_CANCEL -> {
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 dragging = false
                 parent?.requestDisallowInterceptTouchEvent(false)
                 return true
@@ -407,45 +358,4 @@ class GlobeView(c: Context, private val labels: Boolean) : View(c) {
         }
         return super.onTouchEvent(e)
     }
-}
-
-/** Opens Google Maps (or any maps app) on the tapped country. */
-private fun openMap(ctx: Context, name: String) {
-    try {
-        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(name))))
-    } catch (e: Exception) {
-        Toast.makeText(ctx, "Map app nahi mila", Toast.LENGTH_SHORT).show()
-    }
-}
-
-/** Full-screen page with the big running globe, country names and tap-to-map. */
-fun openWorldPage(ctx: Context) {
-    val dlg = Dialog(ctx, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
-    val root = FrameLayout(ctx)
-    root.setBackgroundColor(Color.rgb(3, 8, 14))
-    val globe = GlobeView(ctx, true)
-    globe.onTap = { x, y -> globe.countryAt(x, y)?.let { openMap(ctx, it) } }
-    root.addView(globe, FrameLayout.LayoutParams(-1, -1))
-    val title = TextView(ctx).apply {
-        text = "TAP A COUNTRY"
-        textSize = 10f
-        typeface = Ui.MONO
-        letterSpacing = 0.2f
-        setTextColor(Ui.CYAN)
-    }
-    root.addView(title, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply {
-        leftMargin = Ui.dp(ctx, 20); topMargin = Ui.dp(ctx, 44)
-    })
-    val close = TextView(ctx).apply {
-        text = "✕"
-        textSize = 18f
-        setTextColor(Ui.TEXT)
-        setPadding(Ui.dp(ctx, 12), Ui.dp(ctx, 8), Ui.dp(ctx, 12), Ui.dp(ctx, 8))
-        setOnClickListener { dlg.dismiss() }
-    }
-    root.addView(close, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
-        topMargin = Ui.dp(ctx, 36); rightMargin = Ui.dp(ctx, 12)
-    })
-    dlg.setContentView(root)
-    dlg.show()
 }
