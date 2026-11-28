@@ -160,10 +160,11 @@ class HubView(c: Context, private val options: List<String>, private val onPick:
         p.typeface = Ui.MONO; p.textSize = 10f * dp; p.letterSpacing = 0.18f; p.color = Ui.TEXT
         cv.drawText("VISUAL HUB", mx + 12f * dp, hy + 3.5f * dp, p)
         val hubW = p.measureText("VISUAL HUB")
-        p.letterSpacing = 0f; p.typeface = Typeface.DEFAULT; p.textSize = 9f * dp; p.color = Ui.DIM
-        cv.drawText("Ready", mx + 12f * dp + hubW + 8f * dp, hy + 3.5f * dp, p)
+        val readyX = mx + 12f * dp + hubW + 8f * dp
+        p.letterSpacing = 0f; p.typeface = Typeface.DEFAULT; p.textSize = 9f * dp
+        val readyEnd = readyX + p.measureText("Ready")
 
-        // right side: active tab (chamfered top-left corner, thick right edge), "gestures" tab, expand icon
+        // right side: active tab (rounded pill), "gestures" tab, expand icon
         val ex = w - mx
         p.typeface = Typeface.DEFAULT; p.textSize = 8.5f * dp; p.letterSpacing = 0f
         val tabText = "visual hub"
@@ -173,6 +174,12 @@ class HubView(c: Context, private val options: List<String>, private val onPick:
         val gIconX = gTextX - 9f * dp
         val pillR = gIconX - 12f * dp
         val pillL = pillR - (tabW + 20f * dp)
+        // "Ready" is drawn only if it fits before the tab, so it never runs into it on narrow phones
+        if (readyEnd + 6f * dp < pillL) {
+            p.color = Ui.DIM; p.textSize = 9f * dp
+            cv.drawText("Ready", readyX, hy + 3.5f * dp, p)
+            p.textSize = 8.5f * dp
+        }
         val pillT = hy - 9f * dp; val pillB = hy + 9f * dp
         val pillRect = RectF(pillL, pillT, pillR, pillB)
         p.style = Paint.Style.FILL; p.color = Color.argb(60, 60, 240, 224)
@@ -198,10 +205,10 @@ class HubView(c: Context, private val options: List<String>, private val onPick:
     }
 
     private fun drawIllustration(cv: Canvas, w: Float, h: Float, t: Long) {
-        val cx = w * 0.27f
+        val cx = w * 0.26f
         val hh = min(w * 0.088f, h * 0.112f)
-        val hw = hh * 1.75f
-        val gap = hh * 1.25f
+        val hw = hh * 1.95f   // tile width:height about 2:1, like the reference
+        val gap = hh * 1.3f
         val yTop = h * 0.4f
         setLayer(cx, yTop, hw, hh)
         drawTile(cv, 40, 170)
@@ -240,8 +247,9 @@ class HubView(c: Context, private val options: List<String>, private val onPick:
         cv.save(); cv.translate(tx, top0 + headLayout.height + 3f * dp); subLayout.draw(cv); cv.restore()
 
         // options: short green dash bullets, no numbers, no dividers
-        var yRow = h * 0.5f
-        val rh = h * 0.085f
+        // options start right under the subtitle, not at a fixed height
+        var yRow = top0 + headLayout.height + 3f * dp + subLayout.height + 16f * dp
+        val rh = h * 0.1f
         val txtX = tx + 14f * dp
         for (i in options.indices) {
             val top = yRow; val bot = yRow + rh
