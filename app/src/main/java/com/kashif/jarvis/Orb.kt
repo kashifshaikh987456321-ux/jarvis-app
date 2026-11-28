@@ -3,11 +3,14 @@ package com.kashif.jarvis
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Typeface
+import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.Typeface
 import android.view.View
 import kotlin.math.*
 
@@ -28,66 +31,23 @@ class OrbView(c: Context) : View(c) {
     private val cnt4 = IntArray(4)
     private val ux = FloatArray(n); private val uy = FloatArray(n); private val uz = FloatArray(n)
     private val rf = FloatArray(n); private val ph = FloatArray(n)
-    private val buf = Array(3) { FloatArray(n * 2) }
-    private val cnt = IntArray(3)
     private var ang = 0f
     private var lastT = 0L
     private var smooth = 0f
     private var on = false
     private val panelBg = PanelBg(Color.rgb(8, 20, 33), Color.rgb(40, 150, 160), 34f)
-    private var dots = 0
     private var sphere = true
     private var prefT = 0L
-    private val fn = 2600
-    private val fx = FloatArray(fn); private val fy = FloatArray(fn); private val fw = FloatArray(fn); private val fph = FloatArray(fn)
-    private val fbuf = Array(3) { FloatArray(fn * 2) }
-    private val fcnt = IntArray(3)
-
-    /** Female hologram: head, long hair, neck, shoulders */
-    private fun shapeFemale(x: Float, y: Float): Float {
-        val hx = x / 0.29f; val hy = (y + 0.38f) / 0.35f; val head = hx * hx + hy * hy
-        if (head <= 1f) return 0.82f + 0.18f * (1f - head)
-        if (abs(x) < 0.10f && y > -0.08f && y < 0.28f) return 0.5f
-        val gx = x / 0.42f; val gy = (y + 0.30f) / 0.52f; val hair = gx * gx + gy * gy
-        if (hair <= 1f) return 0.28f + 0.22f * (1f - hair)
-        if (y in 0.18f..0.64f && abs(x) in 0.13f..(0.40f - 0.12f * (y - 0.18f) / 0.46f)) return 0.30f
-        val sx = x / 0.85f; val sy = (y - 1.0f) / 0.78f; val sh = sx * sx + sy * sy
-        if (sh <= 1f && y > 0.2f) return 0.30f + 0.20f * (1f - sh)
-        return -1f
-    }
-    /** Male hologram: wider jaw, broader shoulders, short hair, defined neck */
-    private fun shapeMale(x: Float, y: Float): Float {
-        // head — slightly wider/squarer jaw
-        val hx = x / 0.32f; val hy = (y + 0.36f) / 0.33f; val head = hx * hx + hy * hy
-        if (head <= 1f) return 0.82f + 0.18f * (1f - head)
-        // neck — thicker
-        if (abs(x) < 0.13f && y > -0.06f && y < 0.26f) return 0.55f
-        // short hair — tight cap on top
-        val ghx = x / 0.34f; val ghy = (y + 0.52f) / 0.22f; val shortHair = ghx * ghx + ghy * ghy
-        if (shortHair <= 1f) return 0.35f + 0.20f * (1f - shortHair)
-        // broad shoulders
-        val sx = x / 1.05f; val sy = (y - 0.90f) / 0.65f; val sh = sx * sx + sy * sy
-        if (sh <= 1f && y > 0.18f) return 0.30f + 0.20f * (1f - sh)
-        // chest / torso
-        if (y in 0.20f..0.75f && abs(x) in 0.0f..(0.52f - 0.10f * (y - 0.20f) / 0.55f)) return 0.28f
-        return -1f
-    }
-    private fun shape(x: Float, y: Float): Float = if (isMale) shapeMale(x, y) else shapeFemale(x, y)
-    fun setOn(v: Boolean) { on = v }
     private var isMale = false
 
-    private var figureIsMale = false
+    // hologram: one soft silhouette per gender, built once and then moved/scaled each frame
+    private val unitFig = Path()
+    private val drawFig = Path()
+    private val wisp = Path()
+    private val figMat = Matrix()
+    private var figMale = false
 
-    private fun buildFigureDots(male: Boolean) {
-        val rnd = java.util.Random(if (male) 42 else 7)
-        var k = 0
-        while (k < fn) {
-            val x = (rnd.nextFloat() * 2f - 1f) * 0.85f; val y = -0.85f + rnd.nextFloat() * 1.85f
-            val wt = if (male) shapeMale(x, y) else shapeFemale(x, y)
-            if (wt >= 0f && rnd.nextFloat() < 0.35f + 0.65f * wt) { fx[k] = x; fy[k] = y; fw[k] = wt; fph[k] = rnd.nextFloat() * 6.28f; k++ }
-        }
-        figureIsMale = male
-    }
+    fun setOn(v: Boolean) { on = v }
 
     init {
         val rnd = java.util.Random(7)
@@ -101,54 +61,109 @@ class OrbView(c: Context) : View(c) {
             amb[i] = (abs(y) > 0.72f && rnd.nextFloat() < 0.5f) || rnd.nextFloat() < 0.012f
             ph[i] = rnd.nextFloat() * 6.28f
         }
-        buildFigureDots(false)
+        buildUnit(false)
     }
+
+    /** Silhouette in unit space: head at top (y about -0.6), shoulders at bottom (y = 1). Parts are merged so the outline is clean. */
+    private fun buildUnit(male: Boolean) {
+        unitFig.reset()
+        val parts = ArrayList<Path>()
+        if (!male) {
+            parts.add(Path().apply { addOval(RectF(-0.21f, -0.62f, 0.21f, -0.20f), Path.Direction.CW) })   // head
+            parts.add(Path().apply {                                                                      // long hair
+                moveTo(-0.30f, -0.42f)
+                cubicTo(-0.36f, -0.82f, 0.36f, -0.82f, 0.30f, -0.42f)
+                cubicTo(0.34f, -0.12f, 0.42f, 0.22f, 0.30f, 0.48f)
+                lineTo(-0.30f, 0.48f)
+                cubicTo(-0.42f, 0.22f, -0.34f, -0.12f, -0.30f, -0.42f)
+                close()
+            })
+            parts.add(Path().apply { addRect(-0.09f, -0.24f, 0.09f, 0.06f, Path.Direction.CW) })           // neck
+            parts.add(Path().apply {                                                                      // shoulders
+                moveTo(-0.62f, 1.0f)
+                cubicTo(-0.62f, 0.48f, -0.40f, 0.24f, -0.14f, 0.18f)
+                lineTo(0.14f, 0.18f)
+                cubicTo(0.40f, 0.24f, 0.62f, 0.48f, 0.62f, 1.0f)
+                close()
+            })
+        } else {
+            parts.add(Path().apply { addOval(RectF(-0.20f, -0.60f, 0.20f, -0.20f), Path.Direction.CW) })  // head
+            parts.add(Path().apply {                                                                       // short hair cap
+                moveTo(-0.22f, -0.42f)
+                cubicTo(-0.24f, -0.74f, 0.24f, -0.74f, 0.22f, -0.42f)
+                close()
+            })
+            parts.add(Path().apply { addRect(-0.11f, -0.24f, 0.11f, 0.08f, Path.Direction.CW) })          // thick neck
+            parts.add(Path().apply {                                                                       // broad shoulders
+                moveTo(-0.88f, 1.0f)
+                cubicTo(-0.88f, 0.42f, -0.68f, 0.18f, -0.30f, 0.14f)
+                lineTo(0.30f, 0.14f)
+                cubicTo(0.68f, 0.18f, 0.88f, 0.42f, 0.88f, 1.0f)
+                close()
+            })
+        }
+        for (q in parts) unitFig.op(q, Path.Op.UNION)
+        figMale = male
+    }
+
+    private fun rgba(c: Int, a: Float): Int = Color.argb(a.coerceIn(0f, 255f).toInt(), Color.red(c), Color.green(c), Color.blue(c))
 
     private fun mix(a: Int, b: Int, f: Float) = Color.rgb(
         (Color.red(a) + (Color.red(b) - Color.red(a)) * f).toInt(), (Color.green(a) + (Color.green(b) - Color.green(a)) * f).toInt(), (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * f).toInt())
 
     private fun drawFigure(cv: Canvas, w: Float, h: Float, t: Long, col: Int, dim: Float) {
+        if (figMale != isMale) buildUnit(isMale)
         val s = min(w * 0.36f, h * 0.44f)
         val cx = w / 2f + sin(t / 2300f) * s * 0.015f
         val cy = h * 0.50f
-        val breathe = 1f + 0.012f * sin(t / 1400f)
-        // soft halo behind
-        glow.shader = RadialGradient(cx, cy - s * 0.25f, s * 1.05f, Color.argb((95 * dim).toInt(), Color.red(col), Color.green(col), Color.blue(col)), Color.argb(0, Color.red(col), Color.green(col), Color.blue(col)), Shader.TileMode.CLAMP)
-        cv.drawCircle(cx, cy - s * 0.25f, s * 1.05f, glow)
-        val scanY = -0.9f + ((t / 2600f) % 1f) * 1.95f
-        fcnt[0] = 0; fcnt[1] = 0; fcnt[2] = 0
-        val amp = 0.007f * (1f + smooth * 4f)
-        for (i in 0 until fn) {
-            val ph = fph[i]
-            val ox = sin(ph * 3f + t / 900f) * amp; val oy = cos(ph * 2f + t / 1100f) * amp
-            val y = fy[i]
-            var wd = fw[i] * (0.62f + 0.38f * sin(t / 350f + ph))
-            if (abs(y - scanY) < 0.045f) wd += 0.5f
-            wd += smooth * (if (fw[i] > 0.7f) 0.45f else 0.15f)
-            val b = if (wd < 0.36f) 0 else if (wd < 0.72f) 1 else 2
-            val k = fcnt[b]
-            fbuf[b][k] = cx + (fx[i] + ox) * s * breathe; fbuf[b][k + 1] = cy + (y + oy) * s * breathe; fcnt[b] = k + 2
-        }
-        val sc = s / 150f
-        p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND
-        val cols = if (isMale)
-            intArrayOf(Color.rgb(0, 160, 120), mix(Color.rgb(40, 230, 180), col, 0.4f), Color.rgb(180, 255, 235))
-        else
-            intArrayOf(Color.rgb(25, 90, 200), mix(Color.rgb(60, 175, 255), col, 0.4f), Color.rgb(200, 245, 255))
-        val ws = floatArrayOf(2.2f * sc, 3.0f * sc, 3.8f * sc); val al = intArrayOf(120, 195, 255)
-        for (b in 0..2) { p.color = cols[b]; p.strokeWidth = ws[b].coerceAtLeast(1.8f); p.alpha = (al[b] * dim).toInt(); cv.drawPoints(fbuf[b], 0, fcnt[b], p) }
-        // eyes (blink every ~4 s) and mouth that opens with the voice
+        val breathe = (1f + 0.012f * sin(t / 1400f)) * (1f + smooth * 0.04f)
+        val sc = s * breathe
+        val u = max(0.8f, s / 150f)
+        val base = if (isMale) Color.rgb(60, 230, 190) else Color.rgb(90, 200, 255)
+        val tone = mix(base, col, 0.35f)
+
+        // 1. soft halo behind the figure
+        val haloY = cy - s * 0.15f
+        glow.style = Paint.Style.FILL
+        glow.shader = RadialGradient(cx, haloY, s * 1.25f,
+            intArrayOf(rgba(tone, (70f + smooth * 80f) * dim), rgba(tone, 0f)), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
+        cv.drawCircle(cx, haloY, s * 1.25f, glow)
+        glow.shader = null
+
+        // 2. silhouette body: translucent glowing fill
+        figMat.reset()
+        figMat.setScale(sc, sc)
+        figMat.postTranslate(cx, cy)
+        unitFig.transform(figMat, drawFig)
         p.style = Paint.Style.FILL
-        val blink = ((t / 1000f) % 4f) > 3.88f
-        for (sx in intArrayOf(-1, 1)) {
-            val ex = cx + sx * 0.11f * s; val ey = cy - 0.42f * s * breathe
-            p.color = Color.argb((90 * dim).toInt(), 160, 235, 255); cv.drawCircle(ex, ey, 9f * sc, p)
-            p.color = Color.argb((255 * dim).toInt(), 235, 252, 255)
-            if (blink) cv.drawRect(ex - 6f * sc, ey - 1f * sc, ex + 6f * sc, ey + 1f * sc, p) else cv.drawCircle(ex, ey, 3.2f * sc, p)
+        p.shader = LinearGradient(0f, cy - 0.8f * sc, 0f, cy + 1.0f * sc,
+            intArrayOf(rgba(tone, (140f + smooth * 60f) * dim), rgba(base, 35f * dim)), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
+        cv.drawPath(drawFig, p)
+        p.shader = null
+
+        // 3. neon edge: wide faint strokes, then a thin bright core line
+        p.style = Paint.Style.STROKE; p.strokeJoin = Paint.Join.ROUND; p.strokeCap = Paint.Cap.ROUND
+        p.strokeWidth = 24f * u; p.color = rgba(tone, 22f * dim); cv.drawPath(drawFig, p)
+        p.strokeWidth = 12f * u; p.color = rgba(tone, 60f * dim); cv.drawPath(drawFig, p)
+        p.strokeWidth = 4f * u; p.color = rgba(Color.rgb(200, 250, 255), (200f + smooth * 55f) * dim); cv.drawPath(drawFig, p)
+
+        // 4. scan line sweeping down the figure
+        val scanY = cy + (-0.85f + ((t / 2600f) % 1f) * 1.9f) * sc
+        p.strokeWidth = 2f * u; p.color = rgba(tone, 150f * dim)
+        cv.drawLine(cx - 0.95f * sc, scanY, cx + 0.95f * sc, scanY, p)
+
+        // 5. flowing wisps drifting off both sides
+        for (side in intArrayOf(-1, 1)) for (j in 0..2) {
+            val wob = sin(t / 500.0 + j * 1.7 + side).toFloat() * 0.10f
+            wisp.reset()
+            wisp.moveTo(cx + side * 0.7f * sc, cy + (0.35f + j * 0.18f) * sc)
+            wisp.cubicTo(cx + side * (1.0f + wob) * sc, cy + (0.0f + j * 0.1f) * sc,
+                cx + side * (1.15f - wob) * sc, cy + (0.6f + j * 0.1f) * sc,
+                cx + side * 0.95f * sc, cy + (1.1f + j * 0.05f) * sc)
+            p.strokeWidth = 2.2f * u; p.color = rgba(tone, (110f + smooth * 80f) * dim)
+            cv.drawPath(wisp, p)
         }
-        val my = cy - 0.20f * s * breathe; val mo = (0.012f + smooth * 0.13f) * s
-        p.color = Color.argb((230 * dim).toInt(), 220, 250, 255)
-        cv.drawOval(RectF(cx - 0.07f * s, my - mo / 2f, cx + 0.07f * s, my + mo / 2f), p)
+        p.style = Paint.Style.FILL
     }
 
     override fun onDraw(cv: Canvas) {
@@ -178,8 +193,7 @@ class OrbView(c: Context) : View(c) {
             prefT = t
             val sp = try { context.getSharedPreferences("jarvis", 0) } catch (e: Exception) { null }
             sphere = sp?.getBoolean("orb_sphere", true) ?: true
-            val newMale = (sp?.getString("gender", "female") ?: "female") == "male"
-            if (newMale != isMale) { isMale = newMale; buildFigureDots(newMale) }
+            isMale = (sp?.getString("gender", "female") ?: "female") == "male"
         }
         // dark cut-corner panel so the glow shows up
         panelBg.setBounds(0, 0, width, height)
@@ -227,21 +241,21 @@ class OrbView(c: Context) : View(c) {
             cv.restore()
         }
 
-        // status pill with live dots, like "Opening the voice channel..."
+        // status pill with live dots
         val base2 = when (st) { "listening" -> "Listening"; "speaking" -> "Speaking"; "thinking" -> "Thinking"; "idle" -> "Say \"Hey Jarvis\""; "asleep" -> "Sleeping"; else -> "Offline" }
         val label = if (st == "listening" || st == "speaking" || st == "thinking") base2 + ".".repeat(1 + ((t / 400) % 3).toInt()) else base2
         p.textSize = 22f; p.typeface = Typeface.DEFAULT; p.textAlign = Paint.Align.LEFT
         val tw = p.measureText(label)
-        val pw = tw + 60f; val ph = 44f
-        val px = (w - pw) / 2f; val py = h - ph - 16f
+        val pillW = tw + 60f; val pillH = 44f
+        val px = (w - pillW) / 2f; val py = h - pillH - 16f
         p.style = Paint.Style.FILL; p.color = Color.argb(200, 8, 26, 38)
-        cv.drawRoundRect(RectF(px, py, px + pw, py + ph), ph / 2, ph / 2, p)
+        cv.drawRoundRect(RectF(px, py, px + pillW, py + pillH), pillH / 2, pillH / 2, p)
         p.style = Paint.Style.STROKE; p.strokeWidth = 2f; p.color = Ui.tint(col, (170 * dim).toInt())
-        cv.drawRoundRect(RectF(px, py, px + pw, py + ph), ph / 2, ph / 2, p)
+        cv.drawRoundRect(RectF(px, py, px + pillW, py + pillH), pillH / 2, pillH / 2, p)
         p.style = Paint.Style.FILL; p.color = col; p.alpha = (255 * dim).toInt()
-        cv.drawCircle(px + 22f, py + ph / 2, 5f, p)
+        cv.drawCircle(px + 22f, py + pillH / 2, 5f, p)
         p.color = Ui.TEXT; p.alpha = 255
-        cv.drawText(label, px + 38f, py + ph / 2 + 8f, p)
+        cv.drawText(label, px + 38f, py + pillH / 2 + 8f, p)
         postInvalidateOnAnimation()
     }
 }

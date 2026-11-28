@@ -26,6 +26,7 @@ class MainActivity : Activity() {
     private lateinit var tabLog: TextView
     private lateinit var worldBox: LinearLayout
     private lateinit var dateView: TextView
+    private lateinit var termBtn: TextView
     private var showLog = false
     private var lastLog = ""
     private var tickN = 0
@@ -52,7 +53,7 @@ class MainActivity : Activity() {
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(LogoView(this), lp(d(26), d(26)))
         head.addView(TextView(this).apply { text = "JARVIS"; textSize = 14f; typeface = Ui.MONO; setTextColor(Ui.TEXT); letterSpacing = 0.22f; setPadding(d(8), 0, 0, 0) })
-        head.addView(TextView(this).apply { text = "v54"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.DIM); setPadding(d(8), d(3), 0, 0) })
+        head.addView(TextView(this).apply { text = "v55"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.DIM); setPadding(d(8), d(3), 0, 0) })
         head.addView(View(this), lp(0, 1, 1f))
         statusView = TextView(this).apply { textSize = 9.5f; typeface = Ui.MONO; letterSpacing = 0.1f; setPadding(d(10), d(3), d(10), d(3)) }
         head.addView(statusView)
@@ -73,7 +74,18 @@ class MainActivity : Activity() {
         hub.addView(nodes, lp(0, hubH, 0.31f))
         hub.addView(LinesView(this, colors), lp(0, hubH, 0.22f))
         orb = OrbView(this)
-        hub.addView(orb, lp(0, hubH, 0.47f))
+        termBtn = TextView(this).apply {
+            text = "TERMINATE"; textSize = 9.5f; typeface = Ui.MONO; letterSpacing = 0.15f
+            gravity = Gravity.CENTER; setTextColor(Ui.TEXT); setPadding(d(12), d(4), d(12), d(4))
+            background = Ui.box(this@MainActivity, Color.argb(230, 90, 20, 28), Ui.RED, 12)
+            visibility = View.GONE
+            setOnClickListener { stopService(Intent(this@MainActivity, JarvisService::class.java)) }
+        }
+        val orbFrame = FrameLayout(this).apply {
+            addView(orb, FrameLayout.LayoutParams(-1, -1))
+            addView(termBtn, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM).apply { bottomMargin = d(70) })
+        }
+        hub.addView(orbFrame, lp(0, hubH, 0.47f))
         col.addView(hub, lp(-1, -2).apply { topMargin = d(10) })
 
         // ---- power button
@@ -89,6 +101,26 @@ class MainActivity : Activity() {
             }
         }
         col.addView(startBtn, lp(-1, d(38)).apply { topMargin = d(10) })
+
+        // ---- "what do you want to see" suggestions + layered tiles (reference panel)
+        val tools = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(d(12), d(10), d(12), d(12))
+            background = PanelBg(Ui.PANEL, Ui.CYAN, d(18).toFloat())
+        }
+        tools.addView(label("WHAT DO YOU WANT TO SEE?"))
+        tools.addView(LayersView(this), lp(-1, d(130)).apply { topMargin = d(4) })
+        for (suggestion in listOf("Aaj ka mausam batao", "Mere messages check karo", "Aaj ka schedule batao", "Koi gaana chalao")) {
+            tools.addView(TextView(this).apply {
+                text = suggestion; textSize = 12f; setTextColor(Ui.TEXT); setPadding(d(12), d(9), d(12), d(9))
+                background = Ui.box(this@MainActivity, Color.argb(255, 12, 28, 42), Ui.tint(Ui.LINE, 200), 10)
+                setOnClickListener {
+                    val js = JarvisService.inst
+                    if (js == null || !isRunning()) Toast.makeText(this@MainActivity, "Start Jarvis first", Toast.LENGTH_SHORT).show()
+                    else js.typed(suggestion)
+                }
+            }, lp(-1, -2).apply { topMargin = d(6) })
+        }
+        col.addView(tools, lp(-1, -2).apply { topMargin = d(12) })
 
         // ---- your world
         val world = LinearLayout(this).apply {
@@ -172,6 +204,7 @@ class MainActivity : Activity() {
             override fun run() {
                 val on = isRunning()
                 orb.setOn(on)
+                termBtn.visibility = if (on) View.VISIBLE else View.GONE
                 statusView.text = if (on) "● ONLINE" else "○ OFFLINE"
                 statusView.setTextColor(if (on) Ui.GREEN else Ui.DIM)
                 statusView.background = Ui.box(this@MainActivity, Ui.tint(if (on) Ui.GREEN else Ui.DIM, 25), if (on) Ui.GREEN else Ui.DIM, 16)
