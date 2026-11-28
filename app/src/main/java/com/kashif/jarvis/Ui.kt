@@ -43,7 +43,10 @@ class PanelBg(private val fill: Int, private val stroke: Int, private val cut: F
         p.shader = LinearGradient(0f, t, 0f, b, Ui.tint(fill, 255), Color.argb(255, max(0, Color.red(fill) - 3), max(0, Color.green(fill) - 8), max(0, Color.blue(fill) - 10)), Shader.TileMode.CLAMP)
         c.drawPath(path, p)
         p.shader = null
-        p.style = Paint.Style.STROKE; p.strokeWidth = 1.4f; p.color = Ui.tint(stroke, 150)
+        // soft glow under a brighter thin outline, like the reference
+        p.style = Paint.Style.STROKE; p.strokeWidth = 5f; p.color = Ui.tint(stroke, 40)
+        c.drawPath(path, p)
+        p.strokeWidth = 1.6f; p.color = Ui.tint(stroke, 235)
         c.drawPath(path, p)
         // outline kept thin like the reference, no thick bar
         if (marks) {
@@ -192,19 +195,19 @@ class NodeView(c: Context, private val label: String, private val color: Int, pr
     override fun onDraw(cv: Canvas) {
         val w = width.toFloat(); val h = height.toFloat()
         // all four menu tabs use the second reference shape (shape 3)
-        val path = tagPath(1f, 1f, w - 1f, h - 1f, 3, h * 0.46f)
+        val path = tagPath(1f, 1f, w - 1f, h - 1f, 3, h * 0.23f, 0.33f)
         p.style = Paint.Style.FILL
         p.shader = LinearGradient(0f, 0f, w, 0f, Ui.tint(color, 120), Ui.tint(color, 30), Shader.TileMode.CLAMP)
         cv.drawPath(path, p); p.shader = null
         p.style = Paint.Style.STROKE; p.strokeWidth = 4f; p.color = Ui.tint(color, 30); cv.drawPath(path, p)
         p.strokeWidth = 1.6f; p.color = Ui.tint(color, 230); cv.drawPath(path, p)
         // icon box
-        // icon box: inset so its top-left corner stays inside the chamfer (cut 0.46h x 0.54h)
-        val s = h * 0.52f; val ix = h * 0.3f; val iy = (h - s) / 2f
-        p.style = Paint.Style.FILL; p.color = Ui.tint(color, 55)
-        cv.drawRoundRect(RectF(ix, iy, ix + s, iy + s), 12f, 12f, p)
-        p.style = Paint.Style.STROKE; p.strokeWidth = 2.6f; p.color = Ui.tint(color, 230)
-        cv.drawRoundRect(RectF(ix, iy, ix + s, iy + s), 12f, 12f, p)
+        // icon box, sized and inset like the reference; its top-left corner stays inside the chamfer
+        val s = h * 0.7f; val ix = h * 0.2f; val iy = (h - s) / 2f
+        p.style = Paint.Style.FILL; p.color = Ui.tint(color, 40)
+        cv.drawRoundRect(RectF(ix, iy, ix + s, iy + s), 9f, 9f, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 1.4f; p.color = Ui.tint(color, 210)
+        cv.drawRoundRect(RectF(ix, iy, ix + s, iy + s), 9f, 9f, p)
         val cx = ix + s / 2; val cy = iy + s / 2; val u = s / 2
         p.strokeWidth = 2.4f; p.color = color; p.strokeCap = Paint.Cap.ROUND
         p.strokeWidth = (h * 0.036f).coerceAtLeast(2.6f); p.strokeJoin = Paint.Join.ROUND
@@ -259,8 +262,8 @@ class NodeView(c: Context, private val label: String, private val color: Int, pr
             }
         }
         // label: shrunk if needed so it always stays inside the tab, clear of the thick right bar
-        val textX = ix + s + h * 0.22f
-        val avail = w - textX - h * 0.5f
+        val textX = ix + s + h * 0.23f
+        val avail = w - textX - h * 0.3f
         p.style = Paint.Style.FILL; p.color = Ui.TEXT; p.typeface = Typeface.create(Ui.MONO, Typeface.BOLD); p.textSize = h * 0.26f; p.letterSpacing = 0.1f
         val tw = p.measureText(label)
         if (tw > avail) p.textSize *= avail / tw
