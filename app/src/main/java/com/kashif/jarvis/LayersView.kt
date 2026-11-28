@@ -26,7 +26,7 @@ class HubView(c: Context, private val options: List<String>, private val onPick:
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val tp = TextPaint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
-    private val panel = PanelBg(Ui.PANEL, Ui.CYAN, 18f * dp)
+    private val panel = PanelBg(Ui.PANEL, Ui.CYAN, 18f * dp, false)
     private val rowTop = FloatArray(options.size)
     private val rowBot = FloatArray(options.size)
     private var rowL = 0f

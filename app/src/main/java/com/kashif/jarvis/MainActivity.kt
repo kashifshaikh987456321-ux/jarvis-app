@@ -53,7 +53,7 @@ class MainActivity : Activity() {
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(LogoView(this), lp(d(26), d(26)))
         head.addView(TextView(this).apply { text = "JARVIS"; textSize = 14f; typeface = Ui.MONO; setTextColor(Ui.TEXT); letterSpacing = 0.22f; setPadding(d(8), 0, 0, 0) })
-        head.addView(TextView(this).apply { text = "v61"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.DIM); setPadding(d(8), d(3), 0, 0) })
+        head.addView(TextView(this).apply { text = "v62"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.DIM); setPadding(d(8), d(3), 0, 0) })
         head.addView(View(this), lp(0, 1, 1f))
         statusView = TextView(this).apply { textSize = 9.5f; typeface = Ui.MONO; letterSpacing = 0.1f; setPadding(d(10), d(3), d(10), d(3)) }
         head.addView(statusView)
@@ -83,10 +83,11 @@ class MainActivity : Activity() {
         }
         val orbFrame = FrameLayout(this).apply {
             addView(orb, FrameLayout.LayoutParams(-1, -1))
-            addView(termBtn, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM).apply { bottomMargin = d(70) })
         }
         hub.addView(orbFrame, lp(0, hubH, 0.47f))
         col.addView(hub, lp(-1, -2).apply { topMargin = d(10) })
+        // TERMINATE sits under the orb panel, like the reference, not on the orb
+        col.addView(termBtn, lp(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = d(8) })
 
         // ---- power button
         startBtn = Button(this).apply {
@@ -111,7 +112,10 @@ class MainActivity : Activity() {
         wHead.addView(label("YOUR WORLD"), lp(0, -2, 1f))
         wHead.addView(TextView(this).apply { text = "↻"; textSize = 20f; setTextColor(Ui.CYAN); setPadding(d(10), 0, d(4), 0); setOnClickListener { loadWorld(true) } })
         world.addView(wHead)
-        world.addView(GlobeView(this), lp(-1, d(190)).apply { topMargin = d(2) })
+        // tap the globe -> full-screen world page
+        val globe = GlobeView(this, false)
+        globe.onTap = { _, _ -> openWorldPage(this@MainActivity) }
+        world.addView(globe, lp(-1, d(190)).apply { topMargin = d(2) })
         dateView = TextView(this).apply { textSize = 10.5f; setTextColor(Ui.DIM); setPadding(0, d(4), 0, 0) }
         world.addView(dateView)
         world.addView(TextView(this).apply { text = "Three things for you today"; textSize = 14f; setTextColor(Ui.TEXT); typeface = android.graphics.Typeface.DEFAULT_BOLD; setPadding(0, d(2), 0, d(2)) })

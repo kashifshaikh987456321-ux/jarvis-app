@@ -28,13 +28,17 @@ object Ui {
     }
 }
 
-/** Rounded panel (curved corners), a soft gradient and bright corner marks, like the reference. */
+/** Panel with chamfered (cut) corners, a soft gradient and straight bright corner marks, like the reference. */
 class PanelBg(private val fill: Int, private val stroke: Int, private val cut: Float, private val marks: Boolean = true) : Drawable() {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     override fun draw(c: Canvas) {
         val r = bounds
         val l = r.left + 2f; val t = r.top + 2f; val rr = r.right - 2f; val b = r.bottom - 2f
-        val path = Path().apply { addRoundRect(RectF(l, t, rr, b), cut, cut, Path.Direction.CW) }
+        val k = cut
+        val path = Path().apply {
+            moveTo(l + k, t); lineTo(rr - k, t); lineTo(rr, t + k); lineTo(rr, b - k)
+            lineTo(rr - k, b); lineTo(l + k, b); lineTo(l, b - k); lineTo(l, t + k); close()
+        }
         p.style = Paint.Style.FILL
         p.shader = LinearGradient(0f, t, 0f, b, Ui.tint(fill, 255), Color.argb(255, max(0, Color.red(fill) - 3), max(0, Color.green(fill) - 8), max(0, Color.blue(fill) - 10)), Shader.TileMode.CLAMP)
         c.drawPath(path, p)
@@ -42,11 +46,11 @@ class PanelBg(private val fill: Int, private val stroke: Int, private val cut: F
         p.style = Paint.Style.STROKE; p.strokeWidth = 2f; p.color = Ui.tint(stroke, 150)
         c.drawPath(path, p)
         if (marks) {
-            // soft bright arcs on two opposite rounded corners
-            p.strokeWidth = 4f; p.color = stroke; p.strokeCap = Paint.Cap.ROUND
-            val d = cut * 2
-            c.drawArc(RectF(l, t, l + d, t + d), 180f, 90f, false, p)
-            c.drawArc(RectF(rr - d, b - d, rr, b), 0f, 90f, false, p)
+            // straight bright corner marks (L shapes) on two opposite corners, like the reference
+            p.strokeWidth = 3f; p.color = stroke; p.strokeCap = Paint.Cap.SQUARE
+            val s = 9f; val len = 24f
+            c.drawLine(l + s, t + s + len, l + s, t + s, p); c.drawLine(l + s, t + s, l + s + len, t + s, p)
+            c.drawLine(rr - s, b - s - len, rr - s, b - s, p); c.drawLine(rr - s, b - s, rr - s - len, b - s, p)
         }
     }
     override fun setAlpha(a: Int) {}
