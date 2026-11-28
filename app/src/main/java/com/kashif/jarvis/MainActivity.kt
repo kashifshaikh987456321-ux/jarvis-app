@@ -53,7 +53,7 @@ class MainActivity : Activity() {
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(LogoView(this), lp(d(26), d(26)))
         head.addView(TextView(this).apply { text = "JARVIS"; textSize = 14f; typeface = Ui.MONO; setTextColor(Ui.TEXT); letterSpacing = 0.22f; setPadding(d(8), 0, 0, 0) })
-        head.addView(TextView(this).apply { text = "v59"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.DIM); setPadding(d(8), d(3), 0, 0) })
+        head.addView(TextView(this).apply { text = "v61"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.DIM); setPadding(d(8), d(3), 0, 0) })
         head.addView(View(this), lp(0, 1, 1f))
         statusView = TextView(this).apply { textSize = 9.5f; typeface = Ui.MONO; letterSpacing = 0.1f; setPadding(d(10), d(3), d(10), d(3)) }
         head.addView(statusView)
@@ -102,37 +102,6 @@ class MainActivity : Activity() {
         }
         col.addView(startBtn, lp(-1, d(38)).apply { topMargin = d(10) })
 
-        // ---- "what do you want to see" suggestions + layered tiles (reference panel)
-        val tools = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(d(12), d(10), d(12), d(12))
-            background = PanelBg(Ui.PANEL, Ui.CYAN, d(18).toFloat())
-        }
-        tools.addView(label("WHAT DO YOU WANT TO SEE?"))
-        tools.addView(LayersView(this), lp(-1, d(150)).apply { topMargin = d(4) })
-        tools.addView(TextView(this).apply {
-            text = "Tap a suggestion, Jarvis will answer."; textSize = 11f; setTextColor(Ui.DIM); setPadding(0, d(2), 0, d(4))
-        })
-        val suggestions = listOf("Aaj ka mausam batao", "Mere messages check karo", "Aaj ka schedule batao", "Koi gaana chalao")
-        for ((idx, suggestion) in suggestions.withIndex()) {
-            tools.addView(LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, d(9), 0, d(9))
-                addView(TextView(this@MainActivity).apply {
-                    text = "%02d".format(idx + 1); textSize = 11f; typeface = Ui.MONO; setTextColor(Ui.CYAN)
-                }, lp(d(30), -2))
-                addView(TextView(this@MainActivity).apply {
-                    text = suggestion; textSize = 13f; setTextColor(Ui.TEXT)
-                }, lp(0, -2, 1f))
-                setOnClickListener {
-                    val js = JarvisService.inst
-                    if (js == null || !isRunning()) Toast.makeText(this@MainActivity, "Start Jarvis first", Toast.LENGTH_SHORT).show()
-                    else js.typed(suggestion)
-                }
-            })
-            if (idx < suggestions.size - 1) tools.addView(View(this).apply { setBackgroundColor(Ui.tint(Ui.LINE, 150)) }, lp(-1, d(1)))
-        }
-        col.addView(tools, lp(-1, -2).apply { topMargin = d(12) })
-
         // ---- your world
         val world = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(d(12), d(10), d(12), d(12))
@@ -142,7 +111,7 @@ class MainActivity : Activity() {
         wHead.addView(label("YOUR WORLD"), lp(0, -2, 1f))
         wHead.addView(TextView(this).apply { text = "↻"; textSize = 20f; setTextColor(Ui.CYAN); setPadding(d(10), 0, d(4), 0); setOnClickListener { loadWorld(true) } })
         world.addView(wHead)
-        world.addView(GlobeView(this), lp(-1, d(100)).apply { topMargin = d(2) })
+        world.addView(GlobeView(this), lp(-1, d(190)).apply { topMargin = d(2) })
         dateView = TextView(this).apply { textSize = 10.5f; setTextColor(Ui.DIM); setPadding(0, d(4), 0, 0) }
         world.addView(dateView)
         world.addView(TextView(this).apply { text = "Three things for you today"; textSize = 14f; setTextColor(Ui.TEXT); typeface = android.graphics.Typeface.DEFAULT_BOLD; setPadding(0, d(2), 0, d(2)) })
@@ -196,6 +165,14 @@ class MainActivity : Activity() {
         bar.addView(input, lp(0, -2, 1f)); bar.addView(send, lp(d(28), d(28)).apply { setMargins(d(4), d(4), d(2), d(4)) })
         voice.addView(bar, lp(-1, -2).apply { topMargin = d(6) })
         col.addView(voice, lp(-1, -2).apply { topMargin = d(12) })
+
+        // ---- "what do you want to see" reference panel: header, isometric layers, numbered options
+        val suggestions = listOf("Aaj ka mausam batao", "Mere messages check karo", "Aaj ka schedule batao", "Koi gaana chalao")
+        col.addView(HubView(this, suggestions) { suggestion ->
+            val js = JarvisService.inst
+            if (js == null || !isRunning()) Toast.makeText(this, "Start Jarvis first", Toast.LENGTH_SHORT).show()
+            else js.typed(suggestion)
+        }, lp(-1, d(262)).apply { topMargin = d(12) })
         col.addView(world, lp(-1, -2).apply { topMargin = d(12) })
 
         setContentView(ScrollView(this).apply {
