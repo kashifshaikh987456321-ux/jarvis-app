@@ -17,9 +17,9 @@ import android.view.View
 import kotlin.math.*
 
 /**
- * "What do you want to see?" card like the reference: header strip with VISUAL HUB / Ready / tab,
- * corner marks, 3-layer isometric drawing on the left (3D bars, circuit board, dot grid),
- * heading, subtitle and numbered options with dividers on the right. Tapping an option calls onPick.
+ * "What do you want to see?" card, matched to the reference clip: small header with an active tab
+ * and a "gestures" tab, a 3-slab isometric stack on the left (bars, wave line, dot grid) with small
+ * chevron marks on each slab, and short dash-bullet options on the right. Tapping an option calls onPick.
  */
 class HubView(c: Context, private val options: List<String>, private val onPick: (String) -> Unit) : View(c) {
     private val dp = c.resources.displayMetrics.density
@@ -32,16 +32,19 @@ class HubView(c: Context, private val options: List<String>, private val onPick:
     private var rowL = 0f
     private var rowR = 0f
 
-    // current tile geometry (set per layer)
+    // current slab geometry (set per layer)
     private var gcx = 0f; private var gyc = 0f; private var ghw = 0f; private var ghh = 0f
 
-    private val circuits = arrayOf(
-        floatArrayOf(0.05f, 0.5f, 0.3f, 0.5f, 0.4f, 0.3f, 0.7f, 0.3f, 0.8f, 0.5f, 0.95f, 0.5f),
-        floatArrayOf(0.2f, 0.15f, 0.2f, 0.4f, 0.5f, 0.7f, 0.5f, 0.85f),
-        floatArrayOf(0.6f, 0.9f, 0.85f, 0.9f, 0.85f, 0.65f)
-    )
+    // wavy line on the middle slab, in slab (u, v) units
+    private val wave = FloatArray(2 * 25).also { a ->
+        for (i in 0..24) {
+            a[2 * i] = 0.08f + 0.84f * i / 24f
+            a[2 * i + 1] = 0.5f + 0.16f * sin(i * 0.75f)
+        }
+    }
+    private val hatchV = floatArrayOf(0.2f, 0.35f, 0.65f, 0.8f)
     private val barPos = arrayOf(
-        floatArrayOf(0.24f, 0.32f), floatArrayOf(0.42f, 0.56f), floatArrayOf(0.60f, 0.38f), floatArrayOf(0.78f, 0.58f)
+        floatArrayOf(0.26f, 0.34f), floatArrayOf(0.42f, 0.58f), floatArrayOf(0.60f, 0.36f), floatArrayOf(0.76f, 0.60f)
     )
 
     private fun gx(u: Float, v: Float) = gcx + (u - v) * ghw
@@ -78,152 +81,182 @@ class HubView(c: Context, private val options: List<String>, private val onPick:
         }
     }
 
-    /** Top layer: one flat tile with four 3D bars that rise and fall. */
+    /** One flat slab (rhombus). */
     private fun drawTile(cv: Canvas, fillA: Int, edgeA: Int) {
         val pts = floatArrayOf(gx(0f, 0f), gy(0f, 0f), gx(1f, 0f), gy(1f, 0f), gx(1f, 1f), gy(1f, 1f), gx(0f, 1f), gy(0f, 1f))
         fillPoly(cv, Color.argb(fillA, 14, 60, 80), pts)
-        strokePoly(cv, Color.argb(edgeA, 60, 240, 224), 1.6f * dp, pts)
+        strokePoly(cv, Color.argb(edgeA, 60, 240, 224), 1.2f * dp, pts)
     }
 
+    /** Top slab: four short 3D bars that rise and fall, kept low so they stay in proportion. */
     private fun drawBars(cv: Canvas, t: Long) {
         for ((k, pos) in barPos.withIndex()) {
             val u = pos[0]; val v = pos[1]
-            val u0 = u - 0.035f; val u1 = u + 0.035f
-            val v0 = v - 0.035f; val v1 = v + 0.035f
-            val hgt = ghh * (1.1f + 0.7f * (0.5f + 0.5f * sin(t / 500.0 + k * 1.3).toFloat()))
+            val u0 = u - 0.028f; val u1 = u + 0.028f
+            val v0 = v - 0.028f; val v1 = v + 0.028f
+            val hgt = ghh * (0.45f + 0.55f * (0.5f + 0.5f * sin(t / 600.0 + k * 1.3).toFloat()))
             // right face (darker), left face (darkest), then the top (brightest)
             fillPoly(cv, Color.argb(200, 30, 150, 170), floatArrayOf(gx(u1, v0), gy(u1, v0), gx(u1, v1), gy(u1, v1), gx(u1, v1), gy(u1, v1) - hgt, gx(u1, v0), gy(u1, v0) - hgt))
             fillPoly(cv, Color.argb(200, 18, 105, 125), floatArrayOf(gx(u0, v1), gy(u0, v1), gx(u1, v1), gy(u1, v1), gx(u1, v1), gy(u1, v1) - hgt, gx(u0, v1), gy(u0, v1) - hgt))
             val top = floatArrayOf(gx(u0, v0), gy(u0, v0) - hgt, gx(u1, v0), gy(u1, v0) - hgt, gx(u1, v1), gy(u1, v1) - hgt, gx(u0, v1), gy(u0, v1) - hgt)
             fillPoly(cv, Color.argb(215, 90, 230, 235), top)
-            strokePoly(cv, Color.argb(230, 170, 250, 255), 1.1f * dp, top)
+            strokePoly(cv, Color.argb(230, 170, 250, 255), 1f * dp, top)
         }
     }
 
-    /** Middle layer: circuit traces with flowing bright dashes and nodes. */
-    private fun drawCircuits(cv: Canvas, t: Long) {
-        p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND
-        p.strokeWidth = 1.8f * dp; p.color = Color.argb(170, 60, 240, 224)
-        for (pts in circuits) { tracePath(pts); cv.drawPath(path, p) }
-        p.color = Color.argb(230, 220, 255, 255); p.strokeWidth = 2.2f * dp
-        p.pathEffect = DashPathEffect(floatArrayOf(6f * dp, 60f * dp), -(t % 100000L) / 30f)
-        for (pts in circuits) { tracePath(pts); cv.drawPath(path, p) }
+    /** Middle slab: faint hatch lines, a wavy line and bright dashes flowing along it. */
+    private fun drawWave(cv: Canvas, t: Long) {
+        p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND; p.strokeWidth = 0.8f * dp
+        p.color = Color.argb(70, 60, 240, 224)
+        for (v in hatchV) {
+            tracePath(floatArrayOf(0.14f, v, 0.86f, v))
+            cv.drawPath(path, p)
+        }
+        tracePath(wave)
+        p.strokeWidth = 1.8f * dp; p.color = Color.argb(180, 60, 240, 224)
+        cv.drawPath(path, p)
+        p.strokeWidth = 2.2f * dp; p.color = Color.argb(240, 220, 255, 255)
+        p.pathEffect = DashPathEffect(floatArrayOf(6f * dp, 50f * dp), -(t % 100000L) / 30f)
+        cv.drawPath(path, p)
         p.pathEffect = null
-        p.style = Paint.Style.FILL; p.color = Color.argb(255, 200, 255, 250)
-        for (pts in circuits) {
-            var k = 0
-            while (k < pts.size) { cv.drawCircle(gx(pts[k], pts[k + 1]), gy(pts[k], pts[k + 1]), 2.4f * dp, p); k += 2 }
-        }
     }
 
-    /** Bottom layer: dot grid that pulses. */
+    /** Bottom slab: small dot grid that pulses, kept inside the slab edges. */
     private fun drawGrid(cv: Canvas, t: Long) {
         p.style = Paint.Style.FILL
         for (a in 0..4) for (b in 0..4) {
-            val u = a / 4f; val v = b / 4f
+            val u = 0.2f + 0.6f * a / 4f; val v = 0.2f + 0.6f * b / 4f
             val pulse = ((sin(t / 300.0 + a * 0.7 + b * 0.5) + 1.0) / 2.0).toFloat()
-            p.color = Color.argb((60 + pulse * 170).toInt(), 150, 255, 240)
-            cv.drawCircle(gx(u, v), gy(u, v), 2.2f * dp, p)
+            p.color = Color.argb((50 + pulse * 150).toInt(), 150, 255, 240)
+            cv.drawCircle(gx(u, v), gy(u, v), 1.6f * dp, p)
         }
     }
 
+    /** Small "^ > v <" marks just outside the four corners of the current slab. */
+    private fun drawChevrons(cv: Canvas) {
+        p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND; p.strokeWidth = 1.4f * dp
+        p.color = Ui.tint(Ui.CYAN, 220)
+        chevron(cv, gx(0f, 0f), gy(0f, 0f), 0f, -1f)  // top corner
+        chevron(cv, gx(1f, 0f), gy(1f, 0f), 1f, 0f)   // right corner
+        chevron(cv, gx(1f, 1f), gy(1f, 1f), 0f, 1f)   // bottom corner
+        chevron(cv, gx(0f, 1f), gy(0f, 1f), -1f, 0f)  // left corner
+    }
+
+    private fun chevron(cv: Canvas, x: Float, y: Float, dx: Float, dy: Float) {
+        val arm = 4f * dp; val off = 3f * dp
+        val ax = x + dx * off; val ay = y + dy * off
+        val bx = ax - dx * arm; val by = ay - dy * arm
+        val px = -dy * arm; val py = dx * arm
+        cv.drawLine(bx + px, by + py, ax, ay, p)
+        cv.drawLine(ax, ay, bx - px, by - py, p)
+    }
+
     private fun drawHeader(cv: Canvas, w: Float, h: Float) {
-        val m = w * 0.06f
-        val hy = h * 0.075f
+        val mx = 22f * dp
+        val hy = 30f * dp
         // status dot + label + status
         p.style = Paint.Style.FILL; p.color = Ui.CYAN
-        cv.drawCircle(m + 3f * dp, hy, 3f * dp, p)
-        p.typeface = Ui.MONO; p.textSize = 10.5f * dp; p.letterSpacing = 0.18f; p.color = Ui.TEXT
-        cv.drawText("VISUAL HUB", m + 12f * dp, hy + 4f * dp, p)
+        cv.drawCircle(mx + 3f * dp, hy, 3f * dp, p)
+        p.typeface = Ui.MONO; p.textSize = 10f * dp; p.letterSpacing = 0.18f; p.color = Ui.TEXT
+        cv.drawText("VISUAL HUB", mx + 12f * dp, hy + 3.5f * dp, p)
         val hubW = p.measureText("VISUAL HUB")
-        p.letterSpacing = 0f; p.typeface = Typeface.DEFAULT; p.textSize = 10f * dp; p.color = Ui.DIM
-        cv.drawText("Ready", m + 12f * dp + hubW + 10f * dp, hy + 4f * dp, p)
-        // tab pill, centre right
-        val tabX = w * 0.52f
-        val tw = p.measureText("Visual Hub")
-        val pill = RectF(tabX, hy - 11f * dp, tabX + tw + 22f * dp, hy + 11f * dp)
-        p.style = Paint.Style.FILL; p.color = Color.argb(200, 16, 56, 66)
-        cv.drawRoundRect(pill, 11f * dp, 11f * dp, p)
-        p.style = Paint.Style.STROKE; p.strokeWidth = 1f * dp; p.color = Color.argb(120, 60, 240, 224)
-        cv.drawRoundRect(pill, 11f * dp, 11f * dp, p)
+        p.letterSpacing = 0f; p.typeface = Typeface.DEFAULT; p.textSize = 9f * dp; p.color = Ui.DIM
+        cv.drawText("Ready", mx + 12f * dp + hubW + 8f * dp, hy + 3.5f * dp, p)
+
+        // right side: active tab (chamfered top-left corner, thick right edge), "gestures" tab, expand icon
+        val ex = w - mx
+        p.typeface = Typeface.DEFAULT; p.textSize = 8.5f * dp; p.letterSpacing = 0f
+        val tabText = "visual hub"
+        val tabW = p.measureText(tabText)
+        val gW = p.measureText("gestures")
+        val gTextX = ex - 22f * dp - gW
+        val gIconX = gTextX - 9f * dp
+        val pillR = gIconX - 12f * dp
+        val pillL = pillR - (tabW + 20f * dp)
+        val pillT = hy - 9f * dp; val pillB = hy + 9f * dp
+        val pillRect = RectF(pillL, pillT, pillR, pillB)
+        p.style = Paint.Style.FILL; p.color = Color.argb(60, 60, 240, 224)
+        cv.drawRoundRect(pillRect, 9f * dp, 9f * dp, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 1f * dp; p.color = Ui.CYAN
+        cv.drawRoundRect(pillRect, 9f * dp, 9f * dp, p)
         p.style = Paint.Style.FILL; p.color = Ui.TEXT
-        cv.drawText("Visual Hub", tabX + 11f * dp, hy + 4f * dp, p)
-        // expand icon, top right
-        val ex = w - m - 6f * dp
-        p.style = Paint.Style.STROKE; p.strokeWidth = 1.3f * dp; p.color = Ui.DIM
-        cv.drawRect(ex - 9f * dp, hy - 6f * dp, ex, hy + 6f * dp, p)
-        // divider under the header
+        cv.drawText(tabText, pillL + 10f * dp, hy + 3f * dp, p)
+
+        // "gestures" tab: small ring icon and label
+        p.style = Paint.Style.STROKE; p.strokeWidth = 1f * dp; p.color = Ui.DIM
+        cv.drawCircle(gIconX, hy, 3f * dp, p)
+        p.style = Paint.Style.FILL; p.color = Ui.DIM
+        cv.drawText("gestures", gTextX, hy + 3f * dp, p)
+
+        // expand icon
+        p.style = Paint.Style.STROKE; p.strokeWidth = 1.2f * dp; p.color = Ui.DIM
+        cv.drawRect(ex - 8f * dp, hy - 6f * dp, ex, hy + 6f * dp, p)
+
+        // thin divider under the header
         p.strokeWidth = 1f * dp; p.color = Color.argb(60, 60, 240, 224)
-        cv.drawLine(m, h * 0.14f, w - m, h * 0.14f, p)
+        cv.drawLine(mx, hy + 14f * dp, w - mx, hy + 14f * dp, p)
     }
 
     private fun drawIllustration(cv: Canvas, w: Float, h: Float, t: Long) {
         val cx = w * 0.27f
-        val hh = min(w * 0.105f, h * 0.121f)
-        val hw = hh * 1.9f
-        val gap = hh * 1.35f
-        val yTop = h * 0.2f + hh * 2.24f
+        val hh = min(w * 0.088f, h * 0.112f)
+        val hw = hh * 1.75f
+        val gap = hh * 1.25f
+        val yTop = h * 0.4f
         setLayer(cx, yTop, hw, hh)
-        drawTile(cv, 46, 190)
+        drawTile(cv, 40, 170)
         drawBars(cv, t)
+        drawChevrons(cv)
         setLayer(cx, yTop + gap, hw, hh)
-        drawTile(cv, 56, 190)
-        drawCircuits(cv, t)
+        drawTile(cv, 52, 170)
+        drawWave(cv, t)
+        drawChevrons(cv)
         setLayer(cx, yTop + 2 * gap, hw, hh)
-        drawTile(cv, 66, 190)
+        drawTile(cv, 62, 170)
         drawGrid(cv, t)
-        // dashed guides joining the layer corners
-        p.style = Paint.Style.STROKE; p.strokeWidth = 1f * dp; p.color = Color.argb(90, 60, 240, 224)
-        p.pathEffect = DashPathEffect(floatArrayOf(4f * dp, 6f * dp), 0f)
-        for (i in 0 until 2) {
-            val y0 = yTop + i * gap; val y1 = yTop + (i + 1) * gap
-            cv.drawLine(cx - hw, y0, cx - hw, y1, p)
-            cv.drawLine(cx + hw, y0, cx + hw, y1, p)
-        }
-        p.pathEffect = null
+        drawChevrons(cv)
     }
 
     private fun drawRightColumn(cv: Canvas, w: Float, h: Float) {
-        val tx = w * 0.53f
-        val tr = w * 0.94f
+        val tx = w * 0.47f
+        val tr = w - 22f * dp
         val colW = (tr - tx).toInt()
         rowL = tx; rowR = tr
+        val top0 = h * 0.24f
 
         // heading
         val heading = "What do you want to see?"
-        tp.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); tp.textSize = 14f * dp
+        tp.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); tp.textSize = 11f * dp
         tp.color = Color.rgb(240, 248, 250); tp.letterSpacing = 0f
         val headLayout = StaticLayout.Builder.obtain(heading, 0, heading.length, tp, colW)
             .setAlignment(Layout.Alignment.ALIGN_NORMAL).setIncludePad(false).build()
-        cv.save(); cv.translate(tx, h * 0.2f); headLayout.draw(cv); cv.restore()
+        cv.save(); cv.translate(tx, top0); headLayout.draw(cv); cv.restore()
 
         // subtitle
         val sub = "Tap an option, Jarvis answers."
-        tp.typeface = Typeface.DEFAULT; tp.textSize = 10.5f * dp; tp.color = Ui.DIM
+        tp.typeface = Typeface.DEFAULT; tp.textSize = 8.5f * dp; tp.color = Ui.DIM
         val subLayout = StaticLayout.Builder.obtain(sub, 0, sub.length, tp, colW)
             .setAlignment(Layout.Alignment.ALIGN_NORMAL).setIncludePad(false).build()
-        cv.save(); cv.translate(tx, h * 0.2f + headLayout.height + 4f * dp); subLayout.draw(cv); cv.restore()
+        cv.save(); cv.translate(tx, top0 + headLayout.height + 3f * dp); subLayout.draw(cv); cv.restore()
 
-        // numbered options with dividers
-        var yRow = h * 0.45f
-        val rh = h * 0.12f
-        val txtX = tx + 26f * dp
+        // options: short green dash bullets, no numbers, no dividers
+        var yRow = h * 0.5f
+        val rh = h * 0.085f
+        val txtX = tx + 14f * dp
         for (i in options.indices) {
             val top = yRow; val bot = yRow + rh
             rowTop[i] = top; rowBot[i] = bot
-            val base = top + rh * 0.66f
-            tp.typeface = Ui.MONO; tp.textSize = 9.5f * dp; tp.letterSpacing = 0.1f; tp.color = Ui.CYAN
-            cv.drawText("%02d".format(i + 1), tx, base, tp)
-            tp.letterSpacing = 0f; tp.typeface = Typeface.DEFAULT; tp.textSize = 10.5f * dp; tp.color = Ui.TEXT
+            val mid = top + rh * 0.5f
+            p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND; p.strokeWidth = 2f * dp; p.color = Ui.GREEN
+            cv.drawLine(tx, mid, tx + 8f * dp, mid, p)
+            tp.typeface = Typeface.DEFAULT; tp.textSize = 9.5f * dp; tp.color = Ui.TEXT; tp.letterSpacing = 0f
             val shown = TextUtils.ellipsize(options[i], tp, tr - txtX, TextUtils.TruncateAt.END)
-            cv.drawText(shown, 0, shown.length, txtX, base, tp)
-            p.style = Paint.Style.STROKE; p.strokeWidth = 1f * dp; p.color = Color.argb(150, 28, 82, 100)
-            cv.drawLine(tx, bot, tr, bot, p)
+            cv.drawText(shown, 0, shown.length, txtX, mid + 3.5f * dp, tp)
             yRow = bot
         }
     }
 
-    /** Thin L-shaped corner marks, like the reference frame. */
+    /** Thin L-shaped corner marks on the card frame. */
     private fun drawCorners(cv: Canvas, w: Float, h: Float) {
         val m = 8f * dp; val len = 14f * dp
         p.style = Paint.Style.STROKE; p.strokeWidth = 1.6f * dp; p.color = Ui.tint(Ui.CYAN, 200); p.strokeCap = Paint.Cap.SQUARE

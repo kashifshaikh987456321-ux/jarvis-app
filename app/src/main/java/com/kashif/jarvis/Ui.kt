@@ -62,9 +62,16 @@ class PanelBg(private val fill: Int, private val stroke: Int, private val cut: F
 /**
  * Angled tag shapes from the reference image.
  * shape 0: slanted left edge, straight right edge. shape 1: parallelogram. shape 2: notched right edge.
+ * shape 3: top-left corner cut diagonally, square bottom-left, straight right edge (second reference shape).
  */
 fun tagPath(l: Float, t: Float, r: Float, b: Float, shape: Int, c: Float): Path {
     val m = (t + b) / 2f
+    if (shape == 3) {
+        val vc = (b - t) * 0.54f
+        return Path().apply {
+            moveTo(l, b); lineTo(l, t + vc); lineTo(l + c, t); lineTo(r, t); lineTo(r, b); close()
+        }
+    }
     return Path().apply {
         moveTo(l + c, t)
         lineTo(r, t)
@@ -87,6 +94,9 @@ class TagBg(private val fill: Int, private val stroke: Int, private val shape: I
         c.drawPath(path, p)
         p.style = Paint.Style.STROKE; p.strokeWidth = 2.4f; p.color = stroke
         c.drawPath(path, p)
+        // thick accent bar along the right edge
+        p.strokeWidth = 5f; p.strokeCap = Paint.Cap.BUTT
+        c.drawLine(r.right - 3f, r.top + 2f, r.right - 3f, r.bottom - 2f, p)
     }
     override fun setAlpha(a: Int) {}
     override fun setColorFilter(f: ColorFilter?) {}
@@ -182,14 +192,16 @@ class NodeView(c: Context, private val label: String, private val color: Int, pr
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     override fun onDraw(cv: Canvas) {
         val w = width.toFloat(); val h = height.toFloat()
-        val cut = h * 0.28f
-        val shape = if (kind == 2) 2 else if (kind == 1) 1 else 0
-        val path = tagPath(1f, 1f, w - 1f, h - 1f, shape, cut * 0.9f)
+        // all four menu tabs use the second reference shape (shape 3)
+        val path = tagPath(1f, 1f, w - 1f, h - 1f, 3, h * 0.46f)
         p.style = Paint.Style.FILL
         p.shader = LinearGradient(0f, 0f, w, 0f, Ui.tint(color, 120), Ui.tint(color, 30), Shader.TileMode.CLAMP)
         cv.drawPath(path, p); p.shader = null
         p.style = Paint.Style.STROKE; p.strokeWidth = 6f; p.color = Ui.tint(color, 40); cv.drawPath(path, p)
         p.strokeWidth = 2.4f; p.color = Ui.tint(color, 220); cv.drawPath(path, p)
+        // thick accent bar on the right edge, like the reference
+        p.strokeWidth = 5f; p.strokeCap = Paint.Cap.BUTT; p.color = color
+        cv.drawLine(w - 3f, 2f, w - 3f, h - 2f, p)
         // icon box
         val s = h * 0.56f; val ix = h * 0.18f; val iy = (h - s) / 2f
         p.style = Paint.Style.FILL; p.color = Ui.tint(color, 55)
