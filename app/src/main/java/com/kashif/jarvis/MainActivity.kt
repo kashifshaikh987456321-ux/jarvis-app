@@ -61,7 +61,7 @@ class MainActivity : Activity() {
         // header: logo, JARVIS, version, and the ONLINE / OFFLINE pill on the right
         at(LogoView(this), 27, 24, 26, 26)
         at(TextView(this).apply { text = "JARVIS"; textSize = 14f; typeface = Ui.MONO; setTextColor(Ui.TEXT); letterSpacing = 0.22f; gravity = Gravity.CENTER_VERTICAL }, 57, 28, 72, 20)
-        at(TextView(this).apply { text = "v93"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.GRAY); gravity = Gravity.CENTER_VERTICAL }, 132, 31, 26, 14)
+        at(TextView(this).apply { text = "v94"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.GRAY); gravity = Gravity.CENTER_VERTICAL }, 132, 31, 26, 14)
         statusView = TextView(this).apply { textSize = 9f; typeface = Ui.MONO; letterSpacing = 0.1f; gravity = Gravity.CENTER }
         at(statusView, 320, 20, 80, 20)
 
@@ -126,7 +126,8 @@ class MainActivity : Activity() {
         board.scaleX = k; board.scaleY = k; board.pivotX = 0f; board.pivotY = 0f
         val boardWrap = FrameLayout(this)
         boardWrap.addView(board, FrameLayout.LayoutParams(boardW, boardH))
-        col.addView(boardWrap, lp(-1, (boardH * k).toInt()).apply { topMargin = -d(10); leftMargin = -d(12); rightMargin = -d(12) })
+        // the wrap is exactly the screen width (a negative right margin was not applied, so the right 12 dp were cut off)
+        col.addView(boardWrap, LinearLayout.LayoutParams(resources.displayMetrics.widthPixels, (boardH * k).toInt()).apply { topMargin = -d(10); leftMargin = -d(12) })
 
         // ---- your world
         val world = LinearLayout(this).apply {
