@@ -53,7 +53,7 @@ class MainActivity : Activity() {
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(LogoView(this), lp(d(26), d(26)))
         head.addView(TextView(this).apply { text = "JARVIS"; textSize = 14f; typeface = Ui.MONO; setTextColor(Ui.TEXT); letterSpacing = 0.22f; setPadding(d(8), 0, 0, 0) })
-        head.addView(TextView(this).apply { text = "v87"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.DIM); setPadding(d(8), d(3), 0, 0) })
+        head.addView(TextView(this).apply { text = "v88"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.DIM); setPadding(d(8), d(3), 0, 0) })
         head.addView(View(this), lp(0, 1, 1f))
         statusView = TextView(this).apply { textSize = 9.5f; typeface = Ui.MONO; letterSpacing = 0.1f; setPadding(d(10), d(3), d(10), d(3)) }
         head.addView(statusView)
@@ -75,11 +75,17 @@ class MainActivity : Activity() {
         hub.addView(LinesView(this, colors), lp(0, hubH, 0.2f))
         orb = OrbView(this)
         termBtn = TextView(this).apply {
-            text = "TERMINATE"; textSize = 9.5f; typeface = Ui.MONO; letterSpacing = 0.15f
-            gravity = Gravity.CENTER; setTextColor(Ui.TEXT); setPadding(d(12), d(4), d(12), d(4))
-            background = Ui.box(this@MainActivity, Color.argb(230, 90, 20, 28), Ui.RED, 12)
-            visibility = View.GONE
+            text = "TERMINATE"; textSize = 8.5f; typeface = Ui.MONO; letterSpacing = 0.15f
+            gravity = Gravity.CENTER; setTextColor(Ui.TEXT); setPadding(d(12), 0, d(12), 0)
+            background = TagBg(Color.rgb(60, 18, 26), Ui.RED, 4, d(7).toFloat())
             setOnClickListener { stopService(Intent(this@MainActivity, JarvisService::class.java)) }
+        }
+        // TERMINATE + mic sit inside the orb panel at the bottom, like the reference; shown only while Jarvis is on
+        val ctrl = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+            addView(termBtn, lp(-2, d(24)))
+            addView(MicGlyph(this@MainActivity), lp(d(24), d(24)).apply { marginStart = d(8) })
         }
         // status pill at the bottom of the orb panel, like the reference ("Opening the voice channel...")
         val statusPill = LinearLayout(this).apply {
@@ -116,6 +122,7 @@ class MainActivity : Activity() {
                 }
             }, FrameLayout.LayoutParams(d(3), d(3), Gravity.START or Gravity.CENTER_VERTICAL).apply { marginStart = d(9) })
             addView(statusPill, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(d(10), 0, d(10), d(12)) })
+            addView(ctrl, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = d(10) })
         }
         hub.addView(orbFrame, lp(0, hubH, 0.5f))
         // top row over the orb panel: "new | classic" toggle and gear, like the reference
@@ -145,8 +152,6 @@ class MainActivity : Activity() {
         modeLine.addView(modeRow, lp(0, -2, 0.5f))
         col.addView(modeLine, lp(-1, -2).apply { topMargin = d(8) })
         col.addView(hub, lp(-1, -2).apply { topMargin = d(4) })
-        // TERMINATE sits under the orb panel, like the reference, not on the orb
-        col.addView(termBtn, lp(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = d(8) })
 
         // ---- power button
         startBtn = Button(this).apply {
@@ -254,7 +259,7 @@ class MainActivity : Activity() {
             override fun run() {
                 val on = isRunning()
                 orb.setOn(on)
-                termBtn.visibility = if (on) View.VISIBLE else View.GONE
+                ctrl.visibility = if (on) View.VISIBLE else View.GONE
                 if (on) statusPill.visibility = View.GONE
                 statusView.text = if (on) "● ONLINE" else "○ OFFLINE"
                 statusView.setTextColor(if (on) Ui.GREEN else Ui.DIM)

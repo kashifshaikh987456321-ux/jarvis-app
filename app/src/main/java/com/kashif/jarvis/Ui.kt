@@ -295,6 +295,29 @@ class NodeView(c: Context, private val label: String, private val color: Int, pr
     }
 }
 
+/** Round mic button beside TERMINATE, like the reference: dark disc, cyan ring with a soft glow, mic glyph inside. */
+class MicGlyph(c: Context) : View(c) {
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = Color.argb(230, 10, 18, 26) }
+    private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; color = Ui.CYAN }
+    override fun onDraw(cv: Canvas) {
+        val w = width.toFloat(); val h = height.toFloat()
+        val cx = w / 2f; val cy = h / 2f; val r = min(w, h) / 2f - 1.5f
+        cv.drawCircle(cx, cy, r, fill)
+        ring.color = Ui.tint(Ui.CYAN, 70); ring.strokeWidth = 3f
+        cv.drawCircle(cx, cy, r, ring)
+        ring.color = Ui.CYAN; ring.strokeWidth = 1.2f
+        cv.drawCircle(cx, cy, r, ring)
+        // mic: capsule, holder arc, stem and base
+        ink.strokeWidth = r * 0.16f
+        val mw = r * 0.27f
+        cv.drawRoundRect(RectF(cx - mw, cy - r * 0.55f, cx + mw, cy + r * 0.12f), mw, mw, ink)
+        cv.drawArc(RectF(cx - r * 0.5f, cy - r * 0.32f, cx + r * 0.5f, cy + r * 0.5f), 0f, 180f, false, ink)
+        cv.drawLine(cx, cy + r * 0.5f, cx, cy + r * 0.68f, ink)
+        cv.drawLine(cx - r * 0.28f, cy + r * 0.68f, cx + r * 0.28f, cy + r * 0.68f, ink)
+    }
+}
+
 /** Small logo mark. */
 class LogoView(c: Context) : View(c) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
