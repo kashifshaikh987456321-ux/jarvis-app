@@ -184,11 +184,10 @@ class LinesView(c: Context, private val colors: IntArray) : View(c) {
             dot.color = colors[i]
             // dots at the tab edge, at the bends and at the orb panel edge (fully visible, not clipped)
             val den = resources.displayMetrics.density
-            // each dot gets the same soft glow as the orb-panel dot: wide faint halo, closer halo, small core
+            // each dot has the same size and glow as the dots inside the tabs
             fun glowDot(x: Float, yy: Float) {
-                dot.color = Ui.tint(colors[i], 45); cv.drawCircle(x, yy, 4.5f * den, dot)
-                dot.color = Ui.tint(colors[i], 120); cv.drawCircle(x, yy, 2.6f * den, dot)
-                dot.color = colors[i]; cv.drawCircle(x, yy, 1.5f * den, dot)
+                dot.color = Ui.tint(colors[i], 60); cv.drawCircle(x, yy, 2f * den, dot)
+                dot.color = colors[i]; cv.drawCircle(x, yy, 0.9f * den, dot)
             }
             glowDot(2f * den, y); glowDot(w * 0.28f, y); glowDot(w * 0.62f, ty)
             glowDot(w - 2.5f * den, ty)
