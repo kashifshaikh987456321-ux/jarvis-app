@@ -29,7 +29,7 @@ object Ui {
 }
 
 /** Panel with chamfered (cut) corners, a soft gradient and straight bright corner marks, like the reference. */
-class PanelBg(private val fill: Int, private val stroke: Int, private val cut: Float, private val marks: Boolean = true, private val cutBottomRight: Boolean = false, private val glow: Float = 5f) : Drawable() {
+class PanelBg(private val fill: Int, private val stroke: Int, private val cut: Float, private val marks: Boolean = true, private val cutBottomRight: Boolean = false, private val glow: Float = 5f, private val rounded: Boolean = false) : Drawable() {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     override fun draw(c: Canvas) {
         val r = bounds
@@ -37,9 +37,12 @@ class PanelBg(private val fill: Int, private val stroke: Int, private val cut: F
         val k = cut
         // box type from the second reference: top-left corner cut, square other corners
         val path = Path().apply {
-            if (cutBottomRight) {
-                // center box from the latest reference: bottom-right corner cut instead
-                moveTo(l, t); lineTo(rr, t); lineTo(rr, b - k); lineTo(rr - k, b); lineTo(l, b); close()
+            if (rounded) {
+                // whole box with smoothly curved corners
+                addRoundRect(RectF(l, t, rr, b), k, k, Path.Direction.CW)
+            } else if (cutBottomRight) {
+                // bottom-right corner is a smooth curve instead of a straight cut
+                moveTo(l, t); lineTo(rr, t); lineTo(rr, b - k); quadTo(rr, b, rr - k, b); lineTo(l, b); close()
             } else {
                 moveTo(l, b); lineTo(l, t + k); lineTo(l + k, t); lineTo(rr, t); lineTo(rr, b); close()
             }
@@ -227,7 +230,7 @@ class NodeView(c: Context, private val label: String, private val color: Int, pr
         p.color = color; cv.drawCircle(dx, dy, h * 0.035f, p)
         // icon box
         // icon box, sized and inset like the reference; its top-left corner stays inside the chamfer
-        val s = h * 0.7f; val ix = h * 0.2f; val iy = (h - s) / 2f
+        val s = h * 0.7f; val ix = h * 0.42f; val iy = (h - s) / 2f
         p.style = Paint.Style.FILL; p.color = Ui.tint(color, 40)
         cv.drawRoundRect(RectF(ix, iy, ix + s, iy + s), 9f, 9f, p)
         p.style = Paint.Style.STROKE; p.strokeWidth = 1.4f; p.color = Ui.tint(color, 210)
