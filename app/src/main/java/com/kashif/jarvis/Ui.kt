@@ -225,6 +225,15 @@ class ConnectorsView(c: Context) : View(c) {
     private val measure = PathMeasure()
     private val pos = FloatArray(2)
 
+    // keeps the view redrawing every frame, so the moving dot really moves on the phone
+    private val ticker = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+        duration = 1000L
+        repeatCount = android.animation.ValueAnimator.INFINITE
+        addUpdateListener { invalidate() }
+    }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); ticker.start() }
+    override fun onDetachedFromWindow() { ticker.cancel(); super.onDetachedFromWindow() }
+
     private fun glowDot(cv: Canvas, x: Float, y: Float, r: Float, c: Int) {
         dot.color = Ui.tint(c, 60); cv.drawCircle(x, y, r * 2.2f, dot)
         dot.color = c; cv.drawCircle(x, y, r, dot)
@@ -244,18 +253,16 @@ class ConnectorsView(c: Context) : View(c) {
             line.color = s.color; line.strokeWidth = 1.4f * den; cv.drawPath(path, line)
             // one glowing dot travels from the tab to the panel
             // small static dots at the tab end and at the two bends, as in the reference video
-            glowDot(cv, tabEnd * den, s.tabY * den, 1.1f * den, s.color)
-            glowDot(cv, step1 * den, s.tabY * den, 1.1f * den, s.color)
-            glowDot(cv, step2 * den, s.entryY * den, 1.1f * den, s.color)
+            glowDot(cv, tabEnd * den, s.tabY * den, 0.9f * den, s.color)
+            glowDot(cv, step1 * den, s.tabY * den, 0.9f * den, s.color)
+            glowDot(cv, step2 * den, s.entryY * den, 0.9f * den, s.color)
             // one glowing dot travels from the tab to the panel
             measure.setPath(path, false)
             val len = measure.length
             if (len > 0f) {
-                val ph = ((t / 1000f) * 0.6f + i * 0.23f) % 1f   // about 1.7 s per trip, like the reference clip
+                val ph = ((t / 1000f) * 0.16f + i * 0.23f) % 1f   // same speed and look as the old lines
                 measure.getPosTan(len * ph, pos, null)
-                // brighter than the static dots so it is clearly seen moving: a colour halo and a white core
-                dot.color = Ui.tint(s.color, 110); cv.drawCircle(pos[0], pos[1], 3.4f * den, dot)
-                dot.color = Color.WHITE; cv.drawCircle(pos[0], pos[1], 1.6f * den, dot)
+                glowDot(cv, pos[0], pos[1], 0.9f * den, s.color)
             }
         }
         postInvalidateOnAnimation()
