@@ -61,7 +61,7 @@ class MainActivity : Activity() {
         // header: logo, JARVIS, version, and the ONLINE / OFFLINE pill on the right
         at(LogoView(this), 27, 24, 26, 26)
         at(TextView(this).apply { text = "JARVIS"; textSize = 14f; typeface = Ui.MONO; setTextColor(Ui.TEXT); letterSpacing = 0.22f; gravity = Gravity.CENTER_VERTICAL }, 57, 28, 72, 20)
-        at(TextView(this).apply { text = "v92"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.GRAY); gravity = Gravity.CENTER_VERTICAL }, 132, 31, 26, 14)
+        at(TextView(this).apply { text = "v93"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.GRAY); gravity = Gravity.CENTER_VERTICAL }, 132, 31, 26, 14)
         statusView = TextView(this).apply { textSize = 9f; typeface = Ui.MONO; letterSpacing = 0.1f; gravity = Gravity.CENTER }
         at(statusView, 320, 20, 80, 20)
 
@@ -120,7 +120,13 @@ class MainActivity : Activity() {
         }
         at(startBtn, 42, 256, 320, 36)
         // the board is as wide as the screen (the column's side padding is cancelled) and starts at the top edge
-        col.addView(board, lp(-1, d(300)).apply { topMargin = -d(10); leftMargin = -d(12); rightMargin = -d(12) })
+        // the layout was made for a 411 dp wide screen; the board is scaled to the real screen width, so nothing is cut off
+        val boardW = d(411); val boardH = d(300)
+        val k = resources.displayMetrics.widthPixels.toFloat() / boardW
+        board.scaleX = k; board.scaleY = k; board.pivotX = 0f; board.pivotY = 0f
+        val boardWrap = FrameLayout(this)
+        boardWrap.addView(board, FrameLayout.LayoutParams(boardW, boardH))
+        col.addView(boardWrap, lp(-1, (boardH * k).toInt()).apply { topMargin = -d(10); leftMargin = -d(12); rightMargin = -d(12) })
 
         // ---- your world
         val world = LinearLayout(this).apply {

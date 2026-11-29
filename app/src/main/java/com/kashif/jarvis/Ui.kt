@@ -205,8 +205,8 @@ class LinesView(c: Context, private val colors: IntArray) : View(c) {
 }
 
 /** Connector lines from the Jarvis Layout Studio: each one is a bus shape (straight down, one 45 degree step, straight down),
- *  placed by its box (x, y, w, h in dp) and turned by rot degrees around the box centre. Each line has dots at both ends and
- *  in the middle, and one glowing dot travels along it. Values copied from the layout. */
+ *  placed by its box (x, y, w, h in dp) and turned by rot degrees around the box centre. Each line has one glowing dot that
+ *  travels along all of its pieces, from the tab to the panel. Values copied from the layout. */
 class ConnectorsView(c: Context) : View(c) {
     private class Spec(val x: Float, val y: Float, val w: Float, val h: Float, val rot: Float, val color: Int, val glow: Boolean)
     private val specs = listOf(
@@ -225,9 +225,17 @@ class ConnectorsView(c: Context) : View(c) {
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val m = Matrix()
     private val local = Path()
-    private val screen = Path()
-    private val pts = FloatArray(6)
+    private val paths = Array(specs.size) { Path() }   // screen path of each piece, kept for the dots
+    private val measure = PathMeasure()
     private val pos = FloatArray(2)
+    private val backwards = setOf(6, 7)   // these two pieces are drawn from the panel side, so the dot walks them in reverse
+    // each line is a chain of pieces, listed in the order the dot travels (from the tab to the panel)
+    private val lines = listOf(
+        listOf(0, 1),       // memory
+        listOf(5, 9, 7),    // skills
+        listOf(4, 8, 6),    // character
+        listOf(2, 3)        // setting
+    )
 
     private fun glowDot(cv: Canvas, x: Float, y: Float, r: Float, c: Int) {
         dot.color = Ui.tint(c, 60); cv.drawCircle(x, y, r * 2.2f, dot)
@@ -241,31 +249,36 @@ class ConnectorsView(c: Context) : View(c) {
             val w = s.w * den; val h = s.h * den
             val step = min(w, h); val v = (h - step) / 2f      // the step uses the box's smaller side, so the shape always fits
             local.reset()
-            local.moveTo(0f, 0f); local.lineTo(0f, v); local.lineTo(w, v + step); local.lineTo(w, h)
+            if (i in backwards) {
+                local.moveTo(w, h); local.lineTo(w, v + step); local.lineTo(0f, v); local.lineTo(0f, 0f)
+            } else {
+                local.moveTo(0f, 0f); local.lineTo(0f, v); local.lineTo(w, v + step); local.lineTo(w, h)
+            }
             // turn the box around its centre, then move it into place
             m.reset()
             m.postRotate(s.rot, w / 2f, h / 2f)
             m.postTranslate(s.x * den, s.y * den)
-            screen.reset()
-            local.transform(m, screen)
+            val p = paths[i]
+            p.reset()
+            local.transform(m, p)
             // soft glow under a thin line
             line.style = Paint.Style.STROKE
-            if (s.glow) { line.color = Ui.tint(s.color, 42); line.strokeWidth = 7f * den; cv.drawPath(screen, line) }
-            line.color = s.color; line.strokeWidth = 1.6f * den; cv.drawPath(screen, line)
-            // dots at both ends and in the middle
-            pts[0] = 0f; pts[1] = 0f; pts[2] = w; pts[3] = h; pts[4] = w / 2f; pts[5] = v + step / 2f
-            m.mapPoints(pts)
-            glowDot(cv, pts[0], pts[1], 2.2f * den, s.color)
-            glowDot(cv, pts[2], pts[3], 2.2f * den, s.color)
-            glowDot(cv, pts[4], pts[5], 2.6f * den, s.color)
-            // one glowing dot travels along the line
-            val pm = PathMeasure(screen, false)
-            val len = pm.length
-            if (len > 0f) {
-                val ph = ((t / 1000f) * 0.16f + i * 0.23f) % 1f
-                pm.getPosTan(len * ph, pos, null)
-                glowDot(cv, pos[0], pos[1], 2.4f * den, s.color)
+            if (s.glow) { line.color = Ui.tint(s.color, 42); line.strokeWidth = 7f * den; cv.drawPath(p, line) }
+            line.color = s.color; line.strokeWidth = 1.6f * den; cv.drawPath(p, line)
+        }
+        // one glowing dot per line, walking all the pieces of that line from the tab to the panel
+        for ((g, chain) in lines.withIndex()) {
+            var total = 0f
+            for (idx in chain) { measure.setPath(paths[idx], false); total += measure.length }
+            if (total <= 0f) continue
+            var d = total * (((t / 1000f) * 0.25f + g * 0.23f) % 1f)
+            for ((k, idx) in chain.withIndex()) {
+                measure.setPath(paths[idx], false)
+                val len = measure.length
+                if (d <= len || k == chain.size - 1) { measure.getPosTan(min(d, len), pos, null); break }
+                d -= len
             }
+            glowDot(cv, pos[0], pos[1], 2.4f * den, specs[chain[0]].color)
         }
         postInvalidateOnAnimation()
     }
