@@ -323,8 +323,8 @@ class OrbView(c: Context) : View(c) {
         panelBg.draw(cv)
 
         if (!sphere) drawFigure(cv, w, h, t, dim) else {
-            val cx = w / 2; val cy = h * 0.44f
-            val base = min(w, h) * 0.255f
+            val cx = w * 0.486f; val cy = h * 0.5f
+            val base = min(w, h) * 0.26f
             ang += (0.28f + smooth * 1.6f + (if (st == "thinking") 0.7f else 0f)) * dt
             val sc = (base / 125f).coerceIn(0.8f, 2.2f)
 
@@ -368,20 +368,27 @@ class OrbView(c: Context) : View(c) {
         val base2 = when (st) { "listening" -> "Listening"; "speaking" -> "Speaking"; "thinking" -> "Thinking"; "idle" -> "Say \"Hey Jarvis\""; "asleep" -> "Sleeping"; else -> "Offline" }
         val label = if (st == "listening" || st == "speaking" || st == "thinking") base2 + ".".repeat(1 + ((t / 400) % 3).toInt()) else base2
         p.textSize = 22f; p.typeface = Typeface.DEFAULT; p.textAlign = Paint.Align.LEFT
-        val tw = p.measureText(label)
-        // only while Jarvis is off: the pill at the bottom, as before. While it is on, the TERMINATE / mic row is there.
+        // only while Jarvis is off: the OFFLINE pill sits in the TERMINATE spot (x 43, y 122 inside the panel, 54 x 20 dp)
         if (base2 == "Offline") {
-            val pillW = tw + 60f; val pillH = 44f
-            val px = (w - pillW) / 2f; val py = h - pillH - 16f
+            val dn = resources.displayMetrics.density
+            val pillW = 54f * dn; val pillH = 20f * dn
+            val px = 43f * dn; val py = 122f * dn
             p.style = Paint.Style.FILL; p.color = Color.argb(200, 8, 26, 38)
             cv.drawRoundRect(RectF(px, py, px + pillW, py + pillH), pillH / 2, pillH / 2, p)
-            p.style = Paint.Style.STROKE; p.strokeWidth = 2f; p.color = Ui.tint(col, (170 * dim).toInt())
+            p.style = Paint.Style.STROKE; p.strokeWidth = 1.4f * dn; p.color = Ui.tint(col, (170 * dim).toInt())
             cv.drawRoundRect(RectF(px, py, px + pillW, py + pillH), pillH / 2, pillH / 2, p)
             p.style = Paint.Style.FILL; p.color = col; p.alpha = (255 * dim).toInt()
-            cv.drawCircle(px + 22f, py + pillH / 2, 5f, p)
+            cv.drawCircle(px + 9f * dn, py + pillH / 2, 2.2f * dn, p)
+            p.textSize = 9f * resources.displayMetrics.scaledDensity
             p.color = Ui.TEXT; p.alpha = 255
-            cv.drawText(label, px + 38f, py + pillH / 2 + 8f, p)
+            cv.drawText(label, px + 17f * dn, py + pillH / 2 + p.textSize * 0.35f, p)
         }
+        // glowing dot where the connector lines meet the panel (layout: x 271, y 163 on the screen)
+        val dn2 = resources.displayMetrics.density
+        val ex = 11f * dn2; val ey = 79f * dn2
+        p.style = Paint.Style.FILL; p.alpha = 255
+        p.color = Ui.tint(Ui.CYAN, 60); cv.drawCircle(ex, ey, 4.4f * dn2, p)
+        p.color = Ui.CYAN; cv.drawCircle(ex, ey, 2f * dn2, p)
         postInvalidateOnAnimation()
     }
 }

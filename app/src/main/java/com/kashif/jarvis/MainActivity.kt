@@ -49,97 +49,63 @@ class MainActivity : Activity() {
         val prefs = getSharedPreferences("jarvis", MODE_PRIVATE)
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(12), d(10), d(12), d(20)) }
 
-        // ---- top bar
-        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        head.addView(LogoView(this), lp(d(26), d(26)))
-        head.addView(TextView(this).apply { text = "JARVIS"; textSize = 14f; typeface = Ui.MONO; setTextColor(Ui.TEXT); letterSpacing = 0.22f; setPadding(d(8), 0, 0, 0) })
-        head.addView(TextView(this).apply { text = "v91"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.DIM); setPadding(d(8), d(3), 0, 0) })
-        head.addView(View(this), lp(0, 1, 1f))
-        statusView = TextView(this).apply { textSize = 9.5f; typeface = Ui.MONO; letterSpacing = 0.1f; setPadding(d(10), d(3), d(10), d(3)) }
-        head.addView(statusView)
-        col.addView(head)
+        // ---- top area: header, tabs, connector lines, Jarvis panel and START sit on one 411 x 300 dp board.
+        // Every part is placed at the exact x, y (dp, from the top-left corner) of the Jarvis Layout Studio design.
+        val board = FrameLayout(this)
+        fun at(v: View, x: Int, y: Int, w: Int, ht: Int) {
+            board.addView(v, FrameLayout.LayoutParams(d(w), d(ht)).apply { leftMargin = d(x); topMargin = d(y) })
+        }
+        // connector lines and their dots: first, so the tabs and the panel sit on top of them
+        at(ConnectorsView(this), 0, 0, 411, 300)
 
-        // ---- hub: nodes -> glowing lines -> Jarvis panel
-        val names = listOf("MEMORY", "SKILLS", "CHARACTER", "SETTING")
-        val colors = intArrayOf(Ui.CYAN, Ui.GREEN, Ui.RED, Ui.GRAY)
-        val targets = listOf(MemoryActivity::class.java, SkillsActivity::class.java, CharacterActivity::class.java, SettingsActivity::class.java)
-        val hub = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val nodes = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        for (i in names.indices) {
-            nodes.addView(NodeView(this, names[i], colors[i], i).apply {
-                setOnClickListener { startActivity(Intent(this@MainActivity, targets[i])) }
-            }, lp(-1, 0, 1f).apply { setMargins(0, d(8), 0, d(8)) })
-        }
-        val hubH = d(165)
-        hub.addView(nodes, lp(0, hubH, 0.3f))
-        hub.addView(LinesView(this, colors), lp(0, hubH, 0.2f))
-        orb = OrbView(this)
-        termBtn = TextView(this).apply {
-            text = "TERMINATE"; textSize = 7.5f; typeface = Ui.MONO; letterSpacing = 0.15f
-            gravity = Gravity.CENTER; setTextColor(Ui.TEXT); setPadding(d(9), 0, d(9), 0)
-            background = TagBg(Color.rgb(60, 18, 26), Ui.RED, 4, d(7).toFloat())
-            setOnClickListener { stopService(Intent(this@MainActivity, JarvisService::class.java)) }
-        }
-        // TERMINATE + mic sit inside the orb panel at the bottom, like the reference. The mic is always shown;
-        // TERMINATE only while Jarvis is on (kept in place while off, so the mic keeps its spot).
-        val micGlyph = MicGlyph(this)
-        val ctrl = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            // spacer as wide as the mic + its gap, so TERMINATE sits in the middle of the panel and the mic is on its right
-            addView(View(this@MainActivity), lp(d(24), 1))
-            addView(termBtn, lp(-2, d(20)))
-            addView(micGlyph, lp(d(16), d(16)).apply { marginStart = d(8) })
-        }
-        val orbFrame = FrameLayout(this).apply {
-            addView(orb, FrameLayout.LayoutParams(-1, -1))
-            // small dot where the connector lines end, like the reference
-            // glowing dot where the lines end, same style as the dots on the tabs (small core + soft glow)
-            addView(View(this@MainActivity).apply {
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    setShape(android.graphics.drawable.GradientDrawable.OVAL)
-                    setGradientType(android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT)
-                    setGradientRadius(d(4).toFloat())
-                    setColors(intArrayOf(Color.argb(170, 0, 220, 230), Color.argb(0, 0, 220, 230)))
-                }
-            }, FrameLayout.LayoutParams(d(9), d(9), Gravity.START or Gravity.CENTER_VERTICAL).apply { marginStart = d(6) })
-            addView(View(this@MainActivity).apply {
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    setShape(android.graphics.drawable.GradientDrawable.OVAL)
-                    setColor(Ui.CYAN)
-                }
-            }, FrameLayout.LayoutParams(d(3), d(3), Gravity.START or Gravity.CENTER_VERTICAL).apply { marginStart = d(9) })
-            addView(ctrl, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = d(7) })
-        }
-        hub.addView(orbFrame, lp(0, hubH, 0.5f))
-        // top row over the orb panel: "new | classic" toggle and gear, like the reference
+        // header: logo, JARVIS, version, and the ONLINE / OFFLINE pill on the right
+        at(LogoView(this), 27, 24, 26, 26)
+        at(TextView(this).apply { text = "JARVIS"; textSize = 14f; typeface = Ui.MONO; setTextColor(Ui.TEXT); letterSpacing = 0.22f; gravity = Gravity.CENTER_VERTICAL }, 57, 28, 72, 20)
+        at(TextView(this).apply { text = "v92"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.GRAY); gravity = Gravity.CENTER_VERTICAL }, 132, 31, 26, 14)
+        statusView = TextView(this).apply { textSize = 9f; typeface = Ui.MONO; letterSpacing = 0.1f; gravity = Gravity.CENTER }
+        at(statusView, 320, 20, 80, 20)
+
+        // "new | classic" switch above the Jarvis panel
         val seg = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(d(2), d(1), d(2), d(1))
             background = Ui.box(this@MainActivity, Color.argb(230, 10, 18, 26), Ui.tint(Ui.CYAN, 70), 8)
             addView(TextView(this@MainActivity).apply {
-                text = "● new"; textSize = 8f; typeface = Ui.MONO; setTextColor(Ui.TEXT)
-                setPadding(d(8), d(1), d(8), d(1))
+                text = "● new"; textSize = 8f; typeface = Ui.MONO; setTextColor(Ui.TEXT); gravity = Gravity.CENTER
                 background = Ui.box(this@MainActivity, Color.rgb(36, 46, 54), Color.TRANSPARENT, 9)
-            })
+            }, lp(0, -1, 1f))
             addView(TextView(this@MainActivity).apply {
-                text = "● classic"; textSize = 8f; typeface = Ui.MONO; setTextColor(Ui.DIM)
-                setPadding(d(8), d(1), d(8), d(1))
-            })
+                text = "● classic"; textSize = 8f; typeface = Ui.MONO; setTextColor(Ui.DIM); gravity = Gravity.CENTER
+            }, lp(0, -1, 1f))
         }
-        val gear = TextView(this).apply {
-            text = "⚙"; textSize = 11f; gravity = Gravity.CENTER; setTextColor(Ui.CYAN)
-            background = Ui.box(this@MainActivity, Color.argb(230, 10, 18, 26), Ui.CYAN, 9)
-        }
-        val modeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        modeRow.addView(seg, lp(-2, -2))
-        modeRow.addView(gear, lp(d(22), d(22)).apply { marginStart = d(5) })
-        val modeLine = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        modeLine.addView(View(this), lp(0, 1, 0.5f))
-        modeLine.addView(modeRow, lp(0, -2, 0.5f))
-        col.addView(modeLine, lp(-1, -2).apply { topMargin = d(8) })
-        col.addView(hub, lp(-1, -2).apply { topMargin = d(4) })
+        at(seg, 290, 60, 92, 20)
 
-        // ---- power button
+        // tabs on the left: each one opens its screen
+        val names = listOf("MEMORY", "SKILLS", "CHARACTER", "SETTING")
+        val colors = intArrayOf(Ui.CYAN, Ui.GREEN, Ui.RED, Ui.GRAY)
+        val tabY = intArrayOf(96, 135, 175, 218)
+        val targets = listOf(MemoryActivity::class.java, SkillsActivity::class.java, CharacterActivity::class.java, SettingsActivity::class.java)
+        for (i in names.indices) {
+            at(NodeView(this, names[i], colors[i], i).apply {
+                setOnClickListener { startActivity(Intent(this@MainActivity, targets[i])) }
+            }, 12, tabY[i], 110, 20)
+        }
+
+        // Jarvis panel: hologram sphere, TERMINATE and mic inside it. The OFFLINE pill is drawn by the panel in the TERMINATE spot.
+        orb = OrbView(this)
+        at(orb, 260, 84, 144, 152)
+        termBtn = TextView(this).apply {
+            text = "TERMINATE"; textSize = 9f; typeface = Ui.MONO; letterSpacing = 0.15f
+            gravity = Gravity.CENTER; setTextColor(Ui.TEXT)
+            background = TagBg(Color.rgb(60, 18, 26), Ui.RED, 4, d(7).toFloat())
+            setOnClickListener { stopService(Intent(this@MainActivity, JarvisService::class.java)) }
+        }
+        // TERMINATE only while Jarvis is on (kept in place while off); the mic is always shown on its right
+        at(termBtn, 288, 208, 84, 17)
+        val micGlyph = MicGlyph(this)
+        at(micGlyph, 376, 210, 16, 12)
+
+        // ---- power button: START / STOP, same spot as in the layout
         startBtn = Button(this).apply {
             textSize = 10.5f; typeface = Ui.MONO; setTextColor(Ui.TEXT); isAllCaps = true; letterSpacing = 0.2f
             gravity = Gravity.CENTER; setPadding(0, 0, 0, 0); includeFontPadding = false; minHeight = 0
@@ -152,7 +118,9 @@ class MainActivity : Activity() {
                 }
             }
         }
-        col.addView(startBtn, lp(-1, d(30)).apply { topMargin = d(10) })
+        at(startBtn, 42, 256, 320, 36)
+        // the board is as wide as the screen (the column's side padding is cancelled) and starts at the top edge
+        col.addView(board, lp(-1, d(300)).apply { topMargin = -d(10); leftMargin = -d(12); rightMargin = -d(12) })
 
         // ---- your world
         val world = LinearLayout(this).apply {

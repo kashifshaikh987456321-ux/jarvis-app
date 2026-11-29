@@ -204,6 +204,73 @@ class LinesView(c: Context, private val colors: IntArray) : View(c) {
     }
 }
 
+/** Connector lines from the Jarvis Layout Studio: each one is a bus shape (straight down, one 45 degree step, straight down),
+ *  placed by its box (x, y, w, h in dp) and turned by rot degrees around the box centre. Each line has dots at both ends and
+ *  in the middle, and one glowing dot travels along it. Values copied from the layout. */
+class ConnectorsView(c: Context) : View(c) {
+    private class Spec(val x: Float, val y: Float, val w: Float, val h: Float, val rot: Float, val color: Int, val glow: Boolean)
+    private val specs = listOf(
+        Spec(128f, 91f, 36f, 28f, -38f, Ui.CYAN, true),
+        Spec(176f, 95f, 76f, 72f, -14f, Ui.CYAN, true),
+        Spec(128f, 215f, 36f, 28f, -38f, Ui.GRAY, true),
+        Spec(175f, 165f, 79f, 72f, -74f, Ui.GRAY, true),
+        Spec(124f, 180f, 16f, 12f, -37f, Ui.RED, true),
+        Spec(125f, 139f, 16f, 12f, -37f, Ui.GREEN, true),
+        Spec(173f, 139f, 76f, 60f, 142f, Ui.RED, true),
+        Spec(175f, 131f, 76f, 60f, 142f, Ui.GREEN, true),
+        Spec(140f, 170f, 24f, 16f, -71f, Ui.RED, false),
+        Spec(142f, 147f, 24f, 12f, 8f, Ui.GREEN, false)
+    )
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.MITER }
+    private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val m = Matrix()
+    private val local = Path()
+    private val screen = Path()
+    private val pts = FloatArray(6)
+    private val pos = FloatArray(2)
+
+    private fun glowDot(cv: Canvas, x: Float, y: Float, r: Float, c: Int) {
+        dot.color = Ui.tint(c, 60); cv.drawCircle(x, y, r * 2.2f, dot)
+        dot.color = c; cv.drawCircle(x, y, r, dot)
+    }
+
+    override fun onDraw(cv: Canvas) {
+        val den = resources.displayMetrics.density
+        val t = System.currentTimeMillis()
+        for ((i, s) in specs.withIndex()) {
+            val w = s.w * den; val h = s.h * den
+            val step = min(w, h); val v = (h - step) / 2f      // the step uses the box's smaller side, so the shape always fits
+            local.reset()
+            local.moveTo(0f, 0f); local.lineTo(0f, v); local.lineTo(w, v + step); local.lineTo(w, h)
+            // turn the box around its centre, then move it into place
+            m.reset()
+            m.postRotate(s.rot, w / 2f, h / 2f)
+            m.postTranslate(s.x * den, s.y * den)
+            screen.reset()
+            local.transform(m, screen)
+            // soft glow under a thin line
+            line.style = Paint.Style.STROKE
+            if (s.glow) { line.color = Ui.tint(s.color, 42); line.strokeWidth = 7f * den; cv.drawPath(screen, line) }
+            line.color = s.color; line.strokeWidth = 1.6f * den; cv.drawPath(screen, line)
+            // dots at both ends and in the middle
+            pts[0] = 0f; pts[1] = 0f; pts[2] = w; pts[3] = h; pts[4] = w / 2f; pts[5] = v + step / 2f
+            m.mapPoints(pts)
+            glowDot(cv, pts[0], pts[1], 2.2f * den, s.color)
+            glowDot(cv, pts[2], pts[3], 2.2f * den, s.color)
+            glowDot(cv, pts[4], pts[5], 2.6f * den, s.color)
+            // one glowing dot travels along the line
+            val pm = PathMeasure(screen, false)
+            val len = pm.length
+            if (len > 0f) {
+                val ph = ((t / 1000f) * 0.16f + i * 0.23f) % 1f
+                pm.getPosTan(len * ph, pos, null)
+                glowDot(cv, pos[0], pos[1], 2.4f * den, s.color)
+            }
+        }
+        postInvalidateOnAnimation()
+    }
+}
+
 /** Menu node: cut-corner tag with a small drawn icon, name and a glowing end dot. kind: 0 memory, 1 skills, 2 character, 3 settings */
 class NodeView(c: Context, private val label: String, private val color: Int, private val kind: Int) : View(c) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -220,10 +287,10 @@ class NodeView(c: Context, private val label: String, private val color: Int, pr
         p.style = Paint.Style.STROKE; p.strokeWidth = 4f; p.color = Ui.tint(color, 30); cv.drawPath(path, p)
         p.strokeWidth = 1.6f; p.color = Ui.tint(color, 230); cv.drawPath(path, p)
         // glowing dot inside the tab, near its right edge, where its line starts (like the reference)
-        val dx = w - h * 0.2f; val dy = h / 2f
+        val dx = w - h * 0.45f; val dy = h / 2f
         p.style = Paint.Style.FILL; p.shader = null
-        p.color = Ui.tint(color, 60); cv.drawCircle(dx, dy, h * 0.08f, p)
-        p.color = color; cv.drawCircle(dx, dy, h * 0.035f, p)
+        p.color = Ui.tint(color, 70); cv.drawCircle(dx, dy, h * 0.2f, p)
+        p.color = color; cv.drawCircle(dx, dy, h * 0.1f, p)
         // icon box
         // icon box, sized and inset like the reference; its top-left corner stays inside the chamfer
         val s = h * 0.7f; val ix = h * 0.42f; val iy = (h - s) / 2f
@@ -286,7 +353,7 @@ class NodeView(c: Context, private val label: String, private val color: Int, pr
         }
         // label: shrunk if needed so it always stays inside the tab, clear of the thick right bar
         val textX = ix + s + h * 0.23f
-        val avail = w - textX - h * 0.42f
+        val avail = w - textX - h * 0.8f
         p.style = Paint.Style.FILL; p.color = Ui.TEXT; p.typeface = Typeface.create(Ui.MONO, Typeface.BOLD); p.textSize = h * 0.26f; p.letterSpacing = 0.1f
         val tw = p.measureText(label)
         if (tw > avail) p.textSize *= avail / tw
