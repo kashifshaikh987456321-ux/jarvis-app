@@ -19,6 +19,7 @@ object Viz {
     @Volatile var state = "idle"      // idle, listening, thinking, speaking, asleep
     @Volatile var level = 0f
     @Volatile var stamp = 0L
+    @Volatile var muted = false       // mic button on the orb panel: when true, every mic loop feeds silence
     fun mic(rms: Double) { level = (rms / 5000.0).coerceIn(0.0, 1.0).toFloat(); stamp = System.currentTimeMillis() }
 }
 
@@ -369,14 +370,19 @@ class OrbView(c: Context) : View(c) {
         val label = if (st == "listening" || st == "speaking" || st == "thinking") base2 + ".".repeat(1 + ((t / 400) % 3).toInt()) else base2
         p.textSize = 22f; p.typeface = Typeface.DEFAULT; p.textAlign = Paint.Align.LEFT
         val tw = p.measureText(label)
-        // plain status line (dot + text, no box) just above the TERMINATE / mic row inside the panel, like the reference
-        val den = resources.displayMetrics.density
-        val by = h - 42f * den                       // baseline: 10dp bottom margin + 24dp row + 8dp gap
-        val sx = (w - tw - 22f) / 2f                 // dot + gap + text, centred
-        p.style = Paint.Style.FILL; p.color = col; p.alpha = (255 * dim).toInt()
-        cv.drawCircle(sx + 5f, by - 7f, 4.5f, p)
-        p.color = Ui.TEXT; p.alpha = 255
-        cv.drawText(label, sx + 22f, by, p)
+        // only while Jarvis is off: the pill at the bottom, as before. While it is on, the TERMINATE / mic row is there.
+        if (base2 == "Offline") {
+            val pillW = tw + 60f; val pillH = 44f
+            val px = (w - pillW) / 2f; val py = h - pillH - 16f
+            p.style = Paint.Style.FILL; p.color = Color.argb(200, 8, 26, 38)
+            cv.drawRoundRect(RectF(px, py, px + pillW, py + pillH), pillH / 2, pillH / 2, p)
+            p.style = Paint.Style.STROKE; p.strokeWidth = 2f; p.color = Ui.tint(col, (170 * dim).toInt())
+            cv.drawRoundRect(RectF(px, py, px + pillW, py + pillH), pillH / 2, pillH / 2, p)
+            p.style = Paint.Style.FILL; p.color = col; p.alpha = (255 * dim).toInt()
+            cv.drawCircle(px + 22f, py + pillH / 2, 5f, p)
+            p.color = Ui.TEXT; p.alpha = 255
+            cv.drawText(label, px + 38f, py + pillH / 2 + 8f, p)
+        }
         postInvalidateOnAnimation()
     }
 }

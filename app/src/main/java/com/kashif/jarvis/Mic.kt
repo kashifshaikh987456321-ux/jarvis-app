@@ -41,6 +41,7 @@ object Mic {
             while (true) {
                 val got = rec.read(buf, 0, CHUNK)
                 if (got <= 0) break
+                if (Viz.muted) buf.fill(0.toShort(), 0, got)   // mic muted from the orb panel: feed silence
                 var sum = 0.0
                 for (i in 0 until got) sum += buf[i].toDouble() * buf[i]
                 val rms = sqrt(sum / got)
@@ -141,6 +142,7 @@ class BargeIn(private val onTrigger: () -> Unit) {
                 if (finish && !triggered) break
                 val got = rec.read(buf, 0, 1600)
                 if (got <= 0) break
+                if (Viz.muted) buf.fill(0.toShort(), 0, got)   // mic muted from the orb panel: feed silence
                 var sum = 0.0
                 for (i in 0 until got) sum += buf[i].toDouble() * buf[i]
                 val rms = sqrt(sum / got)

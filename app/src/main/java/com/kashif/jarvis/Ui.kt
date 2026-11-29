@@ -300,6 +300,9 @@ class MicGlyph(c: Context) : View(c) {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = Color.argb(230, 10, 18, 26) }
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; color = Ui.CYAN }
+    private val slash = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; color = Ui.RED }
+    private val slashGlow = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; color = Ui.tint(Ui.RED, 70) }
+    init { setOnClickListener { Viz.muted = !Viz.muted; invalidate() } }   // tap: mic on <-> muted
     override fun onDraw(cv: Canvas) {
         val w = width.toFloat(); val h = height.toFloat()
         val cx = w / 2f; val cy = h / 2f; val r = min(w, h) / 2f - 1.5f
@@ -315,6 +318,12 @@ class MicGlyph(c: Context) : View(c) {
         cv.drawArc(RectF(cx - r * 0.5f, cy - r * 0.32f, cx + r * 0.5f, cy + r * 0.5f), 0f, 180f, false, ink)
         cv.drawLine(cx, cy + r * 0.5f, cx, cy + r * 0.68f, ink)
         cv.drawLine(cx - r * 0.28f, cy + r * 0.68f, cx + r * 0.28f, cy + r * 0.68f, ink)
+        // muted: red slash across the mic, like the second icon in the reference
+        if (Viz.muted) {
+            val s = r * 0.72f
+            slashGlow.strokeWidth = r * 0.5f; cv.drawLine(cx - s, cy + s, cx + s, cy - s, slashGlow)
+            slash.strokeWidth = r * 0.18f; cv.drawLine(cx - s, cy + s, cx + s, cy - s, slash)
+        }
     }
 }
 

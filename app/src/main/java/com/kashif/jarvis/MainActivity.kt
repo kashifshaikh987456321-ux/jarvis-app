@@ -53,7 +53,7 @@ class MainActivity : Activity() {
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(LogoView(this), lp(d(26), d(26)))
         head.addView(TextView(this).apply { text = "JARVIS"; textSize = 14f; typeface = Ui.MONO; setTextColor(Ui.TEXT); letterSpacing = 0.22f; setPadding(d(8), 0, 0, 0) })
-        head.addView(TextView(this).apply { text = "v88"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.DIM); setPadding(d(8), d(3), 0, 0) })
+        head.addView(TextView(this).apply { text = "v89"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.DIM); setPadding(d(8), d(3), 0, 0) })
         head.addView(View(this), lp(0, 1, 1f))
         statusView = TextView(this).apply { textSize = 9.5f; typeface = Ui.MONO; letterSpacing = 0.1f; setPadding(d(10), d(3), d(10), d(3)) }
         head.addView(statusView)
@@ -75,8 +75,8 @@ class MainActivity : Activity() {
         hub.addView(LinesView(this, colors), lp(0, hubH, 0.2f))
         orb = OrbView(this)
         termBtn = TextView(this).apply {
-            text = "TERMINATE"; textSize = 8.5f; typeface = Ui.MONO; letterSpacing = 0.15f
-            gravity = Gravity.CENTER; setTextColor(Ui.TEXT); setPadding(d(12), 0, d(12), 0)
+            text = "TERMINATE"; textSize = 7.5f; typeface = Ui.MONO; letterSpacing = 0.15f
+            gravity = Gravity.CENTER; setTextColor(Ui.TEXT); setPadding(d(9), 0, d(9), 0)
             background = TagBg(Color.rgb(60, 18, 26), Ui.RED, 4, d(7).toFloat())
             setOnClickListener { stopService(Intent(this@MainActivity, JarvisService::class.java)) }
         }
@@ -84,7 +84,9 @@ class MainActivity : Activity() {
         val ctrl = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             visibility = View.GONE
-            addView(termBtn, lp(-2, d(24)))
+            // empty spacer as wide as the mic + gap, so TERMINATE sits in the middle of the panel and the mic is on its right
+            addView(View(this@MainActivity), lp(d(32), 1))
+            addView(termBtn, lp(-2, d(20)))
             addView(MicGlyph(this@MainActivity), lp(d(24), d(24)).apply { marginStart = d(8) })
         }
         // status pill at the bottom of the orb panel, like the reference ("Opening the voice channel...")
