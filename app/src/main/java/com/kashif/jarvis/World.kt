@@ -187,7 +187,7 @@ private object Earth {
 
 /**
  * Globe for the "your world" panel: realistic Earth on a sphere with a bright blue atmosphere rim.
- * Drag left/right to spin it, drag up/down to tilt it. It keeps turning slowly on its own.
+ * It keeps turning slowly on its own. Touch does nothing.
  */
 class GlobeView(c: Context) : View(c) {
     private val dp = c.resources.displayMetrics.density
@@ -327,35 +327,5 @@ class GlobeView(c: Context) : View(c) {
         postInvalidateOnAnimation()
     }
 
-    override fun onTouchEvent(e: MotionEvent): Boolean {
-        when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                dragging = true
-                lastX = e.x
-                lastY = e.y
-                lastMoveT = System.currentTimeMillis()
-                parent?.requestDisallowInterceptTouchEvent(true)
-                return true
-            }
-            MotionEvent.ACTION_MOVE -> {
-                val now = System.currentTimeMillis()
-                val dx = e.x - lastX
-                val dy = e.y - lastY
-                lastX = e.x
-                lastY = e.y
-                val spin = dx * 0.009f
-                angle += spin
-                pitch = (pitch + dy * 0.006f).coerceIn(-1.3f, 1.3f)
-                vel = (spin / max(1L, now - lastMoveT).toFloat()).coerceIn(-0.0015f, 0.0015f)
-                lastMoveT = now
-                return true
-            }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                dragging = false
-                parent?.requestDisallowInterceptTouchEvent(false)
-                return true
-            }
-        }
-        return super.onTouchEvent(e)
-    }
+    // no touch handling: the globe only turns on its own, touch does nothing
 }

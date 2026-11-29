@@ -168,13 +168,13 @@ class LinesView(c: Context, private val colors: IntArray) : View(c) {
             val ty = h / 2f + (i - 1.5f) * h * 0.036f
             val path = Path()
             path.moveTo(0f, y); path.lineTo(w * 0.28f, y); path.lineTo(w * 0.62f, ty); path.lineTo(w, ty)
-            p.color = Ui.tint(colors[i], 50); p.strokeWidth = 9f; cv.drawPath(path, p)
-            p.color = colors[i]; p.strokeWidth = 2.6f; cv.drawPath(path, p)
+            p.color = Ui.tint(colors[i], 40); p.strokeWidth = 6f; cv.drawPath(path, p)
+            p.color = colors[i]; p.strokeWidth = 1.8f; cv.drawPath(path, p)
             dot.color = colors[i]
             // dots at the tab edge, at the bends and at the orb panel edge (fully visible, not clipped)
             val den = resources.displayMetrics.density
-            cv.drawCircle(3f * den, y, 3.5f * den, dot); cv.drawCircle(w * 0.28f, y, 4f, dot); cv.drawCircle(w * 0.62f, ty, 4f, dot)
-            cv.drawCircle(w - 3f * den, ty, 3.5f * den, dot)
+            cv.drawCircle(2f * den, y, 1.5f * den, dot); cv.drawCircle(w * 0.28f, y, 1.6f * den, dot); cv.drawCircle(w * 0.62f, ty, 1.6f * den, dot)
+            cv.drawCircle(w - 2.5f * den, ty, 1.5f * den, dot)
             // data flowing along the line: moving dashes + a glowing comet pulse
             val t = (System.currentTimeMillis() % 100000L) / 1000f
             val pm = PathMeasure(path, false); val len = pm.length
@@ -187,10 +187,10 @@ class LinesView(c: Context, private val colors: IntArray) : View(c) {
                 val f = (ph - k * 0.012f).coerceAtLeast(0f)
                 pm.getPosTan(len * f, pos, null)
                 dot.color = Ui.tint(Color.WHITE, (230 - k * 32).coerceAtLeast(0))
-                cv.drawCircle(pos[0], pos[1], (4.2f - k * 0.45f).coerceAtLeast(1f), dot)
+                cv.drawCircle(pos[0], pos[1], (2.6f - k * 0.28f).coerceAtLeast(1f), dot)
             }
             pm.getPosTan(len * ph, pos, null)
-            dot.color = Ui.tint(colors[i], 90); cv.drawCircle(pos[0], pos[1], 9f, dot)
+            dot.color = Ui.tint(colors[i], 70); cv.drawCircle(pos[0], pos[1], 5f, dot)
         }
         // the cyan dot at the orb panel edge is drawn by MainActivity, so it is not clipped here
         postInvalidateOnAnimation()
@@ -202,8 +202,11 @@ class NodeView(c: Context, private val label: String, private val color: Int, pr
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     override fun onDraw(cv: Canvas) {
         val w = width.toFloat(); val h = height.toFloat()
-        // all four menu tabs use the second reference shape (shape 3)
-        val path = tagPath(1f, 1f, w - 1f, h - 1f, 3, h * 0.23f, 0.33f)
+        // tab shape from the third reference: top-left and bottom-right corners cut, square bottom-left and top-right
+        val cut = h * 0.25f; val pl = 1f; val pt = 1f; val pr = w - 1f; val pb = h - 1f
+        val path = Path().apply {
+            moveTo(pl, pb); lineTo(pl, pt + cut); lineTo(pl + cut, pt); lineTo(pr, pt); lineTo(pr, pb - cut); lineTo(pr - cut, pb); close()
+        }
         p.style = Paint.Style.FILL
         p.shader = LinearGradient(0f, 0f, w, 0f, Ui.tint(color, 120), Ui.tint(color, 30), Shader.TileMode.CLAMP)
         cv.drawPath(path, p); p.shader = null
@@ -212,8 +215,8 @@ class NodeView(c: Context, private val label: String, private val color: Int, pr
         // glowing dot inside the tab, near its right edge, where its line starts (like the reference)
         val dx = w - h * 0.2f; val dy = h / 2f
         p.style = Paint.Style.FILL; p.shader = null
-        p.color = Ui.tint(color, 70); cv.drawCircle(dx, dy, h * 0.13f, p)
-        p.color = color; cv.drawCircle(dx, dy, h * 0.055f, p)
+        p.color = Ui.tint(color, 60); cv.drawCircle(dx, dy, h * 0.08f, p)
+        p.color = color; cv.drawCircle(dx, dy, h * 0.035f, p)
         // icon box
         // icon box, sized and inset like the reference; its top-left corner stays inside the chamfer
         val s = h * 0.7f; val ix = h * 0.2f; val iy = (h - s) / 2f
@@ -276,7 +279,7 @@ class NodeView(c: Context, private val label: String, private val color: Int, pr
         }
         // label: shrunk if needed so it always stays inside the tab, clear of the thick right bar
         val textX = ix + s + h * 0.23f
-        val avail = w - textX - h * 0.3f
+        val avail = w - textX - h * 0.42f
         p.style = Paint.Style.FILL; p.color = Ui.TEXT; p.typeface = Typeface.create(Ui.MONO, Typeface.BOLD); p.textSize = h * 0.26f; p.letterSpacing = 0.1f
         val tw = p.measureText(label)
         if (tw > avail) p.textSize *= avail / tw

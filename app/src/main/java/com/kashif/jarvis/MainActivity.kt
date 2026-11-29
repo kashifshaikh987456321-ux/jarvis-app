@@ -53,7 +53,7 @@ class MainActivity : Activity() {
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(LogoView(this), lp(d(26), d(26)))
         head.addView(TextView(this).apply { text = "JARVIS"; textSize = 14f; typeface = Ui.MONO; setTextColor(Ui.TEXT); letterSpacing = 0.22f; setPadding(d(8), 0, 0, 0) })
-        head.addView(TextView(this).apply { text = "v70"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.DIM); setPadding(d(8), d(3), 0, 0) })
+        head.addView(TextView(this).apply { text = "v71"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.DIM); setPadding(d(8), d(3), 0, 0) })
         head.addView(View(this), lp(0, 1, 1f))
         statusView = TextView(this).apply { textSize = 9.5f; typeface = Ui.MONO; letterSpacing = 0.1f; setPadding(d(10), d(3), d(10), d(3)) }
         head.addView(statusView)
@@ -68,7 +68,7 @@ class MainActivity : Activity() {
         for (i in names.indices) {
             nodes.addView(NodeView(this, names[i], colors[i], i).apply {
                 setOnClickListener { startActivity(Intent(this@MainActivity, targets[i])) }
-            }, lp(-1, 0, 1f).apply { setMargins(0, d(3), 0, d(3)) })
+            }, lp(-1, 0, 1f).apply { setMargins(0, d(8), 0, d(8)) })
         }
         val hubH = d(165)
         hub.addView(nodes, lp(0, hubH, 0.3f))
@@ -108,25 +108,25 @@ class MainActivity : Activity() {
         // top row over the orb panel: "new | classic" toggle and gear, like the reference
         val seg = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(d(3), d(3), d(3), d(3))
-            background = Ui.box(this@MainActivity, Color.argb(230, 10, 18, 26), Ui.tint(Ui.CYAN, 70), 12)
+            setPadding(d(2), d(1), d(2), d(1))
+            background = Ui.box(this@MainActivity, Color.argb(230, 10, 18, 26), Ui.tint(Ui.CYAN, 70), 8)
             addView(TextView(this@MainActivity).apply {
-                text = "● new"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.TEXT)
-                setPadding(d(9), d(3), d(9), d(3))
+                text = "● new"; textSize = 8f; typeface = Ui.MONO; setTextColor(Ui.TEXT)
+                setPadding(d(8), d(1), d(8), d(1))
                 background = Ui.box(this@MainActivity, Color.rgb(36, 46, 54), Color.TRANSPARENT, 9)
             })
             addView(TextView(this@MainActivity).apply {
-                text = "● classic"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.DIM)
-                setPadding(d(9), d(3), d(9), d(3))
+                text = "● classic"; textSize = 8f; typeface = Ui.MONO; setTextColor(Ui.DIM)
+                setPadding(d(8), d(1), d(8), d(1))
             })
         }
         val gear = TextView(this).apply {
-            text = "⚙"; textSize = 13f; gravity = Gravity.CENTER; setTextColor(Ui.CYAN)
+            text = "⚙"; textSize = 11f; gravity = Gravity.CENTER; setTextColor(Ui.CYAN)
             background = Ui.box(this@MainActivity, Color.argb(230, 10, 18, 26), Ui.CYAN, 9)
         }
         val modeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         modeRow.addView(seg, lp(-2, -2))
-        modeRow.addView(gear, lp(d(30), d(30)).apply { marginStart = d(6) })
+        modeRow.addView(gear, lp(d(22), d(22)).apply { marginStart = d(5) })
         val modeLine = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         modeLine.addView(View(this), lp(0, 1, 0.5f))
         modeLine.addView(modeRow, lp(0, -2, 0.5f))
