@@ -243,12 +243,17 @@ class ConnectorsView(c: Context) : View(c) {
             line.color = Ui.tint(s.color, 40); line.strokeWidth = 4f * den; cv.drawPath(path, line)
             line.color = s.color; line.strokeWidth = 1.4f * den; cv.drawPath(path, line)
             // one glowing dot travels from the tab to the panel
+            // small static dots at the tab end and at the two bends, as in the reference video
+            glowDot(cv, tabEnd * den, s.tabY * den, 1.1f * den, s.color)
+            glowDot(cv, step1 * den, s.tabY * den, 1.1f * den, s.color)
+            glowDot(cv, step2 * den, s.entryY * den, 1.1f * den, s.color)
+            // one glowing dot travels from the tab to the panel
             measure.setPath(path, false)
             val len = measure.length
             if (len > 0f) {
                 val ph = ((t / 1000f) * 0.25f + i * 0.23f) % 1f
                 measure.getPosTan(len * ph, pos, null)
-                glowDot(cv, pos[0], pos[1], 2.2f * den, s.color)
+                glowDot(cv, pos[0], pos[1], 1.3f * den, s.color)
             }
         }
         postInvalidateOnAnimation()
@@ -273,8 +278,10 @@ class NodeView(c: Context, private val label: String, private val color: Int, pr
         // glowing dot inside the tab, near its right edge, where its line starts (like the reference)
         val dx = w - h * 0.45f; val dy = h / 2f
         p.style = Paint.Style.FILL; p.shader = null
-        p.color = Ui.tint(color, 70); cv.drawCircle(dx, dy, h * 0.2f, p)
-        p.color = color; cv.drawCircle(dx, dy, h * 0.1f, p)
+        // small fixed-size dot (it used to grow with the tab height)
+        val dpx = resources.displayMetrics.density
+        p.color = Ui.tint(color, 70); cv.drawCircle(dx, dy, 2.6f * dpx, p)
+        p.color = color; cv.drawCircle(dx, dy, 1.3f * dpx, p)
         // icon box
         // icon box, sized and inset like the reference; its top-left corner stays inside the chamfer
         val s = h * 0.7f; val ix = h * 0.42f; val iy = (h - s) / 2f
