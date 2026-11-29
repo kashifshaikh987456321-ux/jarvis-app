@@ -295,35 +295,33 @@ class NodeView(c: Context, private val label: String, private val color: Int, pr
     }
 }
 
-/** Round mic button beside TERMINATE, like the reference: dark disc, cyan ring with a soft glow, mic glyph inside. */
+/** Mic icon for the orb panel, drawn like the reference: filled capsule, thick holder arc, stem and base.
+ *  off = true (Jarvis is off) adds a red slash with a dark gap, like the second icon. Display only, no tap. */
 class MicGlyph(c: Context) : View(c) {
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = Color.argb(230, 10, 18, 26) }
-    private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    var off: Boolean = false
+        set(v) { if (field != v) { field = v; invalidate() } }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = Ui.CYAN }
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; color = Ui.CYAN }
-    private val slash = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; color = Ui.RED }
-    private val slashGlow = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; color = Ui.tint(Ui.RED, 70) }
-    init { setOnClickListener { Viz.muted = !Viz.muted; invalidate() } }   // tap: mic on <-> muted
+    private val gap = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; color = Color.rgb(8, 20, 33) }
+    private val slash = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; color = Color.rgb(255, 90, 96) }
     override fun onDraw(cv: Canvas) {
-        val w = width.toFloat(); val h = height.toFloat()
-        val cx = w / 2f; val cy = h / 2f; val r = min(w, h) / 2f - 1.5f
-        cv.drawCircle(cx, cy, r, fill)
-        ring.color = Ui.tint(Ui.CYAN, 70); ring.strokeWidth = 3f
-        cv.drawCircle(cx, cy, r, ring)
-        ring.color = Ui.CYAN; ring.strokeWidth = 1.2f
-        cv.drawCircle(cx, cy, r, ring)
-        // mic: capsule, holder arc, stem and base
-        ink.strokeWidth = r * 0.16f
-        val mw = r * 0.27f
-        cv.drawRoundRect(RectF(cx - mw, cy - r * 0.55f, cx + mw, cy + r * 0.12f), mw, mw, ink)
-        cv.drawArc(RectF(cx - r * 0.5f, cy - r * 0.32f, cx + r * 0.5f, cy + r * 0.5f), 0f, 180f, false, ink)
-        cv.drawLine(cx, cy + r * 0.5f, cx, cy + r * 0.68f, ink)
-        cv.drawLine(cx - r * 0.28f, cy + r * 0.68f, cx + r * 0.28f, cy + r * 0.68f, ink)
-        // muted: red slash across the mic, like the second icon in the reference
-        if (Viz.muted) {
-            val s = r * 0.72f
-            slashGlow.strokeWidth = r * 0.5f; cv.drawLine(cx - s, cy + s, cx + s, cy - s, slashGlow)
-            slash.strokeWidth = r * 0.18f; cv.drawLine(cx - s, cy + s, cx + s, cy - s, slash)
+        // the icon is drawn on a 24 x 24 grid, scaled to the view and centred
+        val k = min(width, height) / 24f
+        cv.save()
+        cv.translate((width - 24f * k) / 2f, (height - 24f * k) / 2f)
+        cv.scale(k, k)
+        cv.drawRoundRect(RectF(8f, 0f, 16f, 16f), 4f, 4f, fill)            // capsule
+        ink.strokeWidth = 2.2f
+        cv.drawArc(RectF(5.5f, 4.8f, 18.5f, 17.8f), 0f, 180f, false, ink)  // holder arc
+        ink.strokeWidth = 1.7f
+        cv.drawLine(12f, 17.8f, 12f, 21.6f, ink)                           // stem
+        ink.strokeWidth = 1.9f
+        cv.drawLine(7.5f, 22.8f, 16.5f, 22.8f, ink)                        // base
+        if (off) {
+            gap.strokeWidth = 5f; cv.drawLine(3f, 21f, 21f, 3f, gap)       // dark gap, like the reference
+            slash.strokeWidth = 2.2f; cv.drawLine(3f, 21f, 21f, 3f, slash)
         }
+        cv.restore()
     }
 }
 

@@ -67,7 +67,6 @@ class WakeLoop(private val model: Model, private val road: Boolean, private val 
             while (run) {
                 val n = rec.read(buf, 0, buf.size)
                 if (n <= 0) break
-                if (Viz.muted) buf.fill(0.toShort(), 0, n)   // mic muted from the orb panel: feed silence
                 var sum = 0.0
                 for (i in 0 until n) sum += buf[i].toDouble() * buf[i]
                 val rms = sqrt(sum / n)

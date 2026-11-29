@@ -19,7 +19,6 @@ object Viz {
     @Volatile var state = "idle"      // idle, listening, thinking, speaking, asleep
     @Volatile var level = 0f
     @Volatile var stamp = 0L
-    @Volatile var muted = false       // mic button on the orb panel: when true, every mic loop feeds silence
     fun mic(rms: Double) { level = (rms / 5000.0).coerceIn(0.0, 1.0).toFloat(); stamp = System.currentTimeMillis() }
 }
 
