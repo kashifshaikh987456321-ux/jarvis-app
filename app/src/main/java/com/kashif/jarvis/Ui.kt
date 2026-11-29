@@ -82,6 +82,12 @@ fun tagPath(l: Float, t: Float, r: Float, b: Float, shape: Int, c: Float, vcFrac
             moveTo(l, b); lineTo(l, t + vc); lineTo(l + c, t); lineTo(r, t); lineTo(r, b); close()
         }
     }
+    if (shape == 4) {
+        // top-left and bottom-right corners cut, square bottom-left and top-right (same as the tabs)
+        return Path().apply {
+            moveTo(l, b); lineTo(l, t + c); lineTo(l + c, t); lineTo(r, t); lineTo(r, b - c); lineTo(r - c, b); close()
+        }
+    }
     return Path().apply {
         moveTo(l + c, t)
         lineTo(r, t)

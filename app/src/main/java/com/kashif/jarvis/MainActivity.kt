@@ -53,7 +53,7 @@ class MainActivity : Activity() {
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(LogoView(this), lp(d(26), d(26)))
         head.addView(TextView(this).apply { text = "JARVIS"; textSize = 14f; typeface = Ui.MONO; setTextColor(Ui.TEXT); letterSpacing = 0.22f; setPadding(d(8), 0, 0, 0) })
-        head.addView(TextView(this).apply { text = "v71"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.DIM); setPadding(d(8), d(3), 0, 0) })
+        head.addView(TextView(this).apply { text = "v74"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.DIM); setPadding(d(8), d(3), 0, 0) })
         head.addView(View(this), lp(0, 1, 1f))
         statusView = TextView(this).apply { textSize = 9.5f; typeface = Ui.MONO; letterSpacing = 0.1f; setPadding(d(10), d(3), d(10), d(3)) }
         head.addView(statusView)
@@ -100,8 +100,21 @@ class MainActivity : Activity() {
         val orbFrame = FrameLayout(this).apply {
             addView(orb, FrameLayout.LayoutParams(-1, -1))
             // small dot where the connector lines end, like the reference
-            addView(View(this@MainActivity).apply { background = Ui.box(this@MainActivity, Ui.CYAN, Ui.CYAN, 3) },
-                FrameLayout.LayoutParams(d(5), d(5), Gravity.START or Gravity.CENTER_VERTICAL).apply { marginStart = d(6) })
+            // glowing dot where the lines end, same style as the dots on the tabs (small core + soft glow)
+            addView(View(this@MainActivity).apply {
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    gradientType = android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT
+                    gradientRadius = d(4).toFloat()
+                    colors = intArrayOf(Color.argb(170, 0, 220, 230), Color.argb(0, 0, 220, 230))
+                }
+            }, FrameLayout.LayoutParams(d(9), d(9), Gravity.START or Gravity.CENTER_VERTICAL).apply { marginStart = d(6) })
+            addView(View(this@MainActivity).apply {
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    setColor(Ui.CYAN)
+                }
+            }, FrameLayout.LayoutParams(d(3), d(3), Gravity.START or Gravity.CENTER_VERTICAL).apply { marginStart = d(9) })
             addView(statusPill, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(d(10), 0, d(10), d(12)) })
         }
         hub.addView(orbFrame, lp(0, hubH, 0.5f))
@@ -137,7 +150,7 @@ class MainActivity : Activity() {
 
         // ---- power button
         startBtn = Button(this).apply {
-            textSize = 11.5f; typeface = Ui.MONO; setTextColor(Ui.TEXT); isAllCaps = true; letterSpacing = 0.2f
+            textSize = 10.5f; typeface = Ui.MONO; setTextColor(Ui.TEXT); isAllCaps = true; letterSpacing = 0.2f
             setOnClickListener {
                 if (!isRunning()) {
                     statusPill.visibility = View.VISIBLE
@@ -148,7 +161,7 @@ class MainActivity : Activity() {
                 }
             }
         }
-        col.addView(startBtn, lp(-1, d(38)).apply { topMargin = d(10) })
+        col.addView(startBtn, lp(-1, d(30)).apply { topMargin = d(10) })
 
         // ---- your world
         val world = LinearLayout(this).apply {
@@ -246,7 +259,7 @@ class MainActivity : Activity() {
                 statusView.setTextColor(if (on) Ui.GREEN else Ui.DIM)
                 statusView.background = Ui.box(this@MainActivity, Ui.tint(if (on) Ui.GREEN else Ui.DIM, 25), if (on) Ui.GREEN else Ui.DIM, 16)
                 startBtn.text = if (on) "STOP JARVIS" else "START JARVIS"
-                startBtn.background = TagBg(if (on) Color.rgb(48, 18, 24) else Color.rgb(10, 44, 50), if (on) Ui.RED else Ui.CYAN, 3, d(18).toFloat())
+                startBtn.background = TagBg(if (on) Color.rgb(48, 18, 24) else Color.rgb(10, 44, 50), if (on) Ui.RED else Ui.CYAN, 4, d(10).toFloat())
                 renderChat()
                 h.postDelayed(this, 1000)
             }
