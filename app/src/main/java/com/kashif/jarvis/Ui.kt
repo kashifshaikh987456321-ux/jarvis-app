@@ -29,7 +29,7 @@ object Ui {
 }
 
 /** Panel with chamfered (cut) corners, a soft gradient and straight bright corner marks, like the reference. */
-class PanelBg(private val fill: Int, private val stroke: Int, private val cut: Float, private val marks: Boolean = true, private val cutBottomRight: Boolean = false) : Drawable() {
+class PanelBg(private val fill: Int, private val stroke: Int, private val cut: Float, private val marks: Boolean = true, private val cutBottomRight: Boolean = false, private val glow: Float = 5f) : Drawable() {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     override fun draw(c: Canvas) {
         val r = bounds
@@ -49,7 +49,7 @@ class PanelBg(private val fill: Int, private val stroke: Int, private val cut: F
         c.drawPath(path, p)
         p.shader = null
         // soft glow under a brighter thin outline, like the reference
-        p.style = Paint.Style.STROKE; p.strokeWidth = 5f; p.color = Ui.tint(stroke, 40)
+        p.style = Paint.Style.STROKE; p.strokeWidth = glow; p.color = Ui.tint(stroke, 40)
         c.drawPath(path, p)
         p.strokeWidth = 1.6f; p.color = Ui.tint(stroke, 235)
         c.drawPath(path, p)
@@ -108,8 +108,10 @@ class TagBg(private val fill: Int, private val stroke: Int, private val shape: I
         val path = tagPath(r.left + 2f, r.top + 2f, r.right - 2f, r.bottom - 2f, shape, cut)
         p.style = Paint.Style.FILL; p.color = fill
         c.drawPath(path, p)
-        p.style = Paint.Style.STROKE; p.strokeWidth = 1.6f; p.color = stroke
-        c.drawPath(path, p)
+        // one outline line with a light, soft glow around the whole button
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 7f; p.color = Ui.tint(stroke, 45); c.drawPath(path, p)
+        p.strokeWidth = 1.6f; p.color = Ui.tint(stroke, 240); c.drawPath(path, p)
     }
     override fun setAlpha(a: Int) {}
     override fun setColorFilter(f: ColorFilter?) {}
