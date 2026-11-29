@@ -184,24 +184,21 @@ class LinesView(c: Context, private val colors: IntArray) : View(c) {
             dot.color = colors[i]
             // dots at the tab edge, at the bends and at the orb panel edge (fully visible, not clipped)
             val den = resources.displayMetrics.density
-            cv.drawCircle(2f * den, y, 1.5f * den, dot); cv.drawCircle(w * 0.28f, y, 1.6f * den, dot); cv.drawCircle(w * 0.62f, ty, 1.6f * den, dot)
-            cv.drawCircle(w - 2.5f * den, ty, 1.5f * den, dot)
-            // data flowing along the line: moving dashes + a glowing comet pulse
+            // each dot gets the same soft glow as the orb-panel dot: wide faint halo, closer halo, small core
+            fun glowDot(x: Float, yy: Float) {
+                dot.color = Ui.tint(colors[i], 45); cv.drawCircle(x, yy, 4.5f * den, dot)
+                dot.color = Ui.tint(colors[i], 120); cv.drawCircle(x, yy, 2.6f * den, dot)
+                dot.color = colors[i]; cv.drawCircle(x, yy, 1.5f * den, dot)
+            }
+            glowDot(2f * den, y); glowDot(w * 0.28f, y); glowDot(w * 0.62f, ty)
+            glowDot(w - 2.5f * den, ty)
+            // one glowing dot travels along each line (no white dashes or trail)
             val t = (System.currentTimeMillis() % 100000L) / 1000f
             val pm = PathMeasure(path, false); val len = pm.length
-            p.pathEffect = DashPathEffect(floatArrayOf(7f, 15f), -t * 12f)
-            p.color = Color.argb(200, 255, 255, 255); p.strokeWidth = 1.4f; cv.drawPath(path, p)
-            p.pathEffect = null
             val pos = FloatArray(2)
             val ph = ((t * 0.16f + i * 0.23f) % 1f)
-            for (k in 0..6) {
-                val f = (ph - k * 0.012f).coerceAtLeast(0f)
-                pm.getPosTan(len * f, pos, null)
-                dot.color = Ui.tint(Color.WHITE, (230 - k * 32).coerceAtLeast(0))
-                cv.drawCircle(pos[0], pos[1], (2.6f - k * 0.28f).coerceAtLeast(1f), dot)
-            }
             pm.getPosTan(len * ph, pos, null)
-            dot.color = Ui.tint(colors[i], 70); cv.drawCircle(pos[0], pos[1], 5f, dot)
+            glowDot(pos[0], pos[1])
         }
         // the cyan dot at the orb panel edge is drawn by MainActivity, so it is not clipped here
         postInvalidateOnAnimation()
