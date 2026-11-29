@@ -53,7 +53,7 @@ class MainActivity : Activity() {
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(LogoView(this), lp(d(26), d(26)))
         head.addView(TextView(this).apply { text = "JARVIS"; textSize = 14f; typeface = Ui.MONO; setTextColor(Ui.TEXT); letterSpacing = 0.22f; setPadding(d(8), 0, 0, 0) })
-        head.addView(TextView(this).apply { text = "v74"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.DIM); setPadding(d(8), d(3), 0, 0) })
+        head.addView(TextView(this).apply { text = "v75"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.DIM); setPadding(d(8), d(3), 0, 0) })
         head.addView(View(this), lp(0, 1, 1f))
         statusView = TextView(this).apply { textSize = 9.5f; typeface = Ui.MONO; letterSpacing = 0.1f; setPadding(d(10), d(3), d(10), d(3)) }
         head.addView(statusView)
@@ -103,15 +103,15 @@ class MainActivity : Activity() {
             // glowing dot where the lines end, same style as the dots on the tabs (small core + soft glow)
             addView(View(this@MainActivity).apply {
                 background = android.graphics.drawable.GradientDrawable().apply {
-                    shape = android.graphics.drawable.GradientDrawable.OVAL
-                    gradientType = android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT
-                    gradientRadius = d(4).toFloat()
-                    colors = intArrayOf(Color.argb(170, 0, 220, 230), Color.argb(0, 0, 220, 230))
+                    setShape(android.graphics.drawable.GradientDrawable.OVAL)
+                    setGradientType(android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT)
+                    setGradientRadius(d(4).toFloat())
+                    setColors(intArrayOf(Color.argb(170, 0, 220, 230), Color.argb(0, 0, 220, 230)))
                 }
             }, FrameLayout.LayoutParams(d(9), d(9), Gravity.START or Gravity.CENTER_VERTICAL).apply { marginStart = d(6) })
             addView(View(this@MainActivity).apply {
                 background = android.graphics.drawable.GradientDrawable().apply {
-                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    setShape(android.graphics.drawable.GradientDrawable.OVAL)
                     setColor(Ui.CYAN)
                 }
             }, FrameLayout.LayoutParams(d(3), d(3), Gravity.START or Gravity.CENTER_VERTICAL).apply { marginStart = d(9) })
