@@ -49,21 +49,29 @@ class MainActivity : Activity() {
         val prefs = getSharedPreferences("jarvis", MODE_PRIVATE)
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(12), d(10), d(12), d(20)) }
 
-        // ---- top area: header, tabs, connector lines, Jarvis panel and START sit on one 411 x 300 dp board.
-        // Every part is placed at the exact x, y (dp, from the top-left corner) of the Jarvis Layout Studio design.
+        // ---- top area: header, tabs, connector lines, Jarvis panel and START sit on one 360 x 276 dp board.
+        // Positions are the ones of the old v90 screen (the look the user liked): x, y in dp from the top-left of the board.
         val board = FrameLayout(this)
         fun at(v: View, x: Int, y: Int, w: Int, ht: Int) {
             board.addView(v, FrameLayout.LayoutParams(d(w), d(ht)).apply { leftMargin = d(x); topMargin = d(y) })
         }
         // connector lines and their dots: first, so the tabs and the panel sit on top of them
-        at(ConnectorsView(this), 0, 0, 411, 300)
+        at(ConnectorsView(this), 0, 0, 360, 276)
 
         // header: logo, JARVIS, version, and the ONLINE / OFFLINE pill on the right
-        at(LogoView(this), 27, 24, 26, 26)
-        at(TextView(this).apply { text = "JARVIS"; textSize = 14f; typeface = Ui.MONO; setTextColor(Ui.TEXT); letterSpacing = 0.22f; gravity = Gravity.CENTER_VERTICAL }, 57, 28, 72, 20)
-        at(TextView(this).apply { text = "v94"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.GRAY); gravity = Gravity.CENTER_VERTICAL }, 132, 31, 26, 14)
+        at(LogoView(this), 14, 13, 22, 22)
+        at(TextView(this).apply { text = "JARVIS"; textSize = 14f; typeface = Ui.MONO; setTextColor(Ui.TEXT); letterSpacing = 0.22f; gravity = Gravity.CENTER_VERTICAL }, 46, 14, 66, 20)
+        at(TextView(this).apply { text = "v95"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.GRAY); gravity = Gravity.CENTER_VERTICAL }, 117, 16, 30, 14)
         statusView = TextView(this).apply { textSize = 9f; typeface = Ui.MONO; letterSpacing = 0.1f; gravity = Gravity.CENTER }
-        at(statusView, 320, 20, 80, 20)
+        at(statusView, 276, 14, 72, 20)
+
+        // gear icon: opens Settings, as in the old screen
+        val gear = TextView(this).apply {
+            text = "\u2699"; textSize = 12f; gravity = Gravity.CENTER; setTextColor(Ui.TEXT)
+            background = Ui.box(this@MainActivity, Color.argb(230, 10, 18, 26), Ui.CYAN, 11)
+            setOnClickListener { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) }
+        }
+        at(gear, 301, 45, 21, 21)
 
         // "new | classic" switch above the Jarvis panel
         val seg = LinearLayout(this).apply {
@@ -78,22 +86,22 @@ class MainActivity : Activity() {
                 text = "● classic"; textSize = 8f; typeface = Ui.MONO; setTextColor(Ui.DIM); gravity = Gravity.CENTER
             }, lp(0, -1, 1f))
         }
-        at(seg, 290, 60, 92, 20)
+        at(seg, 206, 47, 89, 16)
 
         // tabs on the left: each one opens its screen
         val names = listOf("MEMORY", "SKILLS", "CHARACTER", "SETTING")
         val colors = intArrayOf(Ui.CYAN, Ui.GREEN, Ui.RED, Ui.GRAY)
-        val tabY = intArrayOf(96, 135, 175, 218)
+        val tabTop = intArrayOf(79, 120, 161, 203)
         val targets = listOf(MemoryActivity::class.java, SkillsActivity::class.java, CharacterActivity::class.java, SettingsActivity::class.java)
         for (i in names.indices) {
             at(NodeView(this, names[i], colors[i], i).apply {
                 setOnClickListener { startActivity(Intent(this@MainActivity, targets[i])) }
-            }, 12, tabY[i], 110, 20)
+            }, 12, tabTop[i], 100, 25)
         }
 
         // Jarvis panel: hologram sphere, TERMINATE and mic inside it. The OFFLINE pill is drawn by the panel in the TERMINATE spot.
         orb = OrbView(this)
-        at(orb, 260, 84, 144, 152)
+        at(orb, 180, 71, 167, 164)
         termBtn = TextView(this).apply {
             text = "TERMINATE"; textSize = 9f; typeface = Ui.MONO; letterSpacing = 0.15f
             gravity = Gravity.CENTER; setTextColor(Ui.TEXT)
@@ -101,11 +109,11 @@ class MainActivity : Activity() {
             setOnClickListener { stopService(Intent(this@MainActivity, JarvisService::class.java)) }
         }
         // TERMINATE only while Jarvis is on (kept in place while off); the mic is always shown on its right
-        at(termBtn, 288, 208, 84, 17)
+        at(termBtn, 226, 196, 67, 19)
         val micGlyph = MicGlyph(this)
-        at(micGlyph, 376, 210, 16, 12)
+        at(micGlyph, 317, 200, 12, 12)
 
-        // ---- power button: START / STOP, same spot as in the layout
+        // ---- power button: START / STOP, full width under the panel, as in the old screen
         startBtn = Button(this).apply {
             textSize = 10.5f; typeface = Ui.MONO; setTextColor(Ui.TEXT); isAllCaps = true; letterSpacing = 0.2f
             gravity = Gravity.CENTER; setPadding(0, 0, 0, 0); includeFontPadding = false; minHeight = 0
@@ -118,10 +126,9 @@ class MainActivity : Activity() {
                 }
             }
         }
-        at(startBtn, 42, 256, 320, 36)
-        // the board is as wide as the screen (the column's side padding is cancelled) and starts at the top edge
-        // the layout was made for a 411 dp wide screen; the board is scaled to the real screen width, so nothing is cut off
-        val boardW = d(411); val boardH = d(300)
+        at(startBtn, 12, 246, 336, 29)
+        // the board is 360 dp wide (the phone width) and is scaled to the real screen width, so nothing is cut off
+        val boardW = d(360); val boardH = d(276)
         val k = resources.displayMetrics.widthPixels.toFloat() / boardW
         board.scaleX = k; board.scaleY = k; board.pivotX = 0f; board.pivotY = 0f
         val boardWrap = FrameLayout(this)

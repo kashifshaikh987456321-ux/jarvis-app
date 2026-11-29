@@ -206,19 +206,19 @@ class LinesView(c: Context, private val colors: IntArray) : View(c) {
 
 /** Connector lines for the four menu tabs, copied from the reference reel: each line leaves its tab, takes one short step,
  *  then runs straight into the Jarvis panel's left edge. One glowing dot travels along each line, from the tab to the panel.
- *  Points are in dp on the 411 x 300 board. tabY is the tab's centre (same as MainActivity's tabY); entryY is on the panel's left edge. */
+ *  Points are in dp on the 360 x 276 board. tabY is the tab's centre (tab top + 12.5, see MainActivity); entryY is on the panel's left edge. */
 class ConnectorsView(c: Context) : View(c) {
     private class Line(val tabY: Float, val entryY: Float, val color: Int)
     private val lines = listOf(
-        Line(106f, 151f, Ui.CYAN),    // memory
-        Line(145f, 155f, Ui.GREEN),   // skills
-        Line(185f, 160f, Ui.RED),     // character
-        Line(228f, 166f, Ui.GRAY)     // setting
+        Line(91.5f, 144f, Ui.CYAN),    // memory
+        Line(132.5f, 150f, Ui.GREEN),  // skills
+        Line(173.5f, 156f, Ui.RED),    // character
+        Line(215.5f, 162f, Ui.GRAY)    // setting
     )
-    private val tabEnd = 122f     // right end of the tabs (x 12 + width 110)
-    private val step1 = 168f      // where the first bend starts
-    private val step2 = 218f      // where the second bend ends
-    private val panelX = 260f     // left edge of the Jarvis panel
+    private val tabEnd = 112f     // right end of the tabs (x 12 + width 100)
+    private val step1 = 131f      // where the first bend starts
+    private val step2 = 154f      // where the second bend ends
+    private val panelX = 180f     // left edge of the Jarvis panel
     private val path = Path()
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.MITER }
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
