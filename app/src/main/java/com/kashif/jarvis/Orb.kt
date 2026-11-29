@@ -371,8 +371,8 @@ class OrbView(c: Context) : View(c) {
         // only while Jarvis is off: the OFFLINE pill sits in the TERMINATE spot (x 43, y 122 inside the panel, 54 x 20 dp)
         if (base2 == "Offline") {
             val dn = resources.displayMetrics.density
-            val pillW = 54f * dn; val pillH = 20f * dn
-            val px = 52f * dn; val py = 140f * dn
+            val pillW = 60f * dn; val pillH = 20f * dn
+            val px = 49f * dn; val py = 140f * dn
             p.style = Paint.Style.FILL; p.color = Color.argb(200, 8, 26, 38)
             cv.drawRoundRect(RectF(px, py, px + pillW, py + pillH), pillH / 2, pillH / 2, p)
             p.style = Paint.Style.STROKE; p.strokeWidth = 1.4f * dn; p.color = Ui.tint(col, (170 * dim).toInt())

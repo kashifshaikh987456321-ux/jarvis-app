@@ -61,7 +61,7 @@ class MainActivity : Activity() {
         // header: logo, JARVIS, version, and the ONLINE / OFFLINE pill on the right
         at(LogoView(this), 14, 13, 22, 22)
         at(TextView(this).apply { text = "JARVIS"; textSize = 14f; typeface = Ui.MONO; setTextColor(Ui.TEXT); letterSpacing = 0.22f; gravity = Gravity.CENTER_VERTICAL }, 46, 14, 66, 20)
-        at(TextView(this).apply { text = "v96"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.GRAY); gravity = Gravity.CENTER_VERTICAL }, 117, 16, 30, 14)
+        at(TextView(this).apply { text = "v97"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.GRAY); gravity = Gravity.CENTER_VERTICAL }, 117, 16, 30, 14)
         statusView = TextView(this).apply { textSize = 9f; typeface = Ui.MONO; letterSpacing = 0.1f; gravity = Gravity.CENTER }
         at(statusView, 276, 14, 72, 20)
 
@@ -103,15 +103,15 @@ class MainActivity : Activity() {
         orb = OrbView(this)
         at(orb, 180, 71, 167, 164)
         termBtn = TextView(this).apply {
-            text = "TERMINATE"; textSize = 9f; typeface = Ui.MONO; letterSpacing = 0.15f
+            text = "TERMINATE"; textSize = 8.5f; typeface = Ui.MONO; letterSpacing = 0.1f
             gravity = Gravity.CENTER; setTextColor(Ui.TEXT)
             background = TagBg(Color.rgb(60, 18, 26), Ui.RED, 4, d(7).toFloat())
             setOnClickListener { stopService(Intent(this@MainActivity, JarvisService::class.java)) }
         }
         // TERMINATE only while Jarvis is on (kept in place while off); the mic is always shown on its right
-        at(termBtn, 226, 211, 67, 19)
+        at(termBtn, 223, 211, 72, 19)
         val micGlyph = MicGlyph(this)
-        at(micGlyph, 302, 214, 12, 12)
+        at(micGlyph, 299, 215, 12, 12)
 
         // ---- power button: START / STOP, full width under the panel, as in the old screen
         startBtn = Button(this).apply {

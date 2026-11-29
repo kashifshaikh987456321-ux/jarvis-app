@@ -251,9 +251,11 @@ class ConnectorsView(c: Context) : View(c) {
             measure.setPath(path, false)
             val len = measure.length
             if (len > 0f) {
-                val ph = ((t / 1000f) * 0.25f + i * 0.23f) % 1f
+                val ph = ((t / 1000f) * 0.6f + i * 0.23f) % 1f   // about 1.7 s per trip, like the reference clip
                 measure.getPosTan(len * ph, pos, null)
-                glowDot(cv, pos[0], pos[1], 1.3f * den, s.color)
+                // brighter than the static dots so it is clearly seen moving: a colour halo and a white core
+                dot.color = Ui.tint(s.color, 110); cv.drawCircle(pos[0], pos[1], 3.4f * den, dot)
+                dot.color = Color.WHITE; cv.drawCircle(pos[0], pos[1], 1.6f * den, dot)
             }
         }
         postInvalidateOnAnimation()
