@@ -204,8 +204,9 @@ class LinesView(c: Context, private val colors: IntArray) : View(c) {
     }
 }
 
-/** Connector lines for the four menu tabs, copied from the reference reel: each line leaves its tab, takes one short step,
- *  then runs straight into the Jarvis panel's left edge. One glowing dot travels along each line, from the tab to the panel.
+/** Connector lines for the four menu tabs, with the v58 look: each line leaves its tab, takes one short step,
+ *  then runs straight into the Jarvis panel's left edge. Solid dots at the tab end and at the bends. Along each line
+ *  white dashes flow, followed by a fading comet trail and a glowing head, all moving from the tab to the panel.
  *  Points are in dp on the 360 x 276 board. tabY is the tab's centre (tab top + 12.5, see MainActivity); entryY is on the panel's left edge. */
 class ConnectorsView(c: Context) : View(c) {
     private class Line(val tabY: Float, val entryY: Float, val color: Int)
@@ -220,12 +221,12 @@ class ConnectorsView(c: Context) : View(c) {
     private val step2 = 154f      // where the second bend ends
     private val panelX = 180f     // left edge of the Jarvis panel
     private val path = Path()
-    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.MITER }
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND }
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val measure = PathMeasure()
     private val pos = FloatArray(2)
 
-    // keeps the view redrawing every frame, so the moving dot really moves on the phone
+    // keeps the view redrawing every frame, so the moving parts really move on the phone
     private val ticker = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
         duration = 1000L
         repeatCount = android.animation.ValueAnimator.INFINITE
@@ -234,35 +235,42 @@ class ConnectorsView(c: Context) : View(c) {
     override fun onAttachedToWindow() { super.onAttachedToWindow(); ticker.start() }
     override fun onDetachedFromWindow() { ticker.cancel(); super.onDetachedFromWindow() }
 
-    private fun glowDot(cv: Canvas, x: Float, y: Float, r: Float, c: Int) {
-        dot.color = Ui.tint(c, 60); cv.drawCircle(x, y, r * 2.2f, dot)
-        dot.color = c; cv.drawCircle(x, y, r, dot)
-    }
-
     override fun onDraw(cv: Canvas) {
         val den = resources.displayMetrics.density
-        val t = System.currentTimeMillis()
+        // seconds in a 100000 s window: a small number, so the float keeps the motion smooth
+        val t = (System.currentTimeMillis() % 100000L) / 1000f
         for ((i, s) in lines.withIndex()) {
             path.reset()
             path.moveTo(tabEnd * den, s.tabY * den)
             path.lineTo(step1 * den, s.tabY * den)
             path.lineTo(step2 * den, s.entryY * den)
             path.lineTo(panelX * den, s.entryY * den)
-            // soft glow under a thin line
-            line.color = Ui.tint(s.color, 40); line.strokeWidth = 4f * den; cv.drawPath(path, line)
-            line.color = s.color; line.strokeWidth = 1.4f * den; cv.drawPath(path, line)
-            // one glowing dot travels from the tab to the panel
-            // small static dots at the tab end and at the two bends, as in the reference video
-            glowDot(cv, tabEnd * den, s.tabY * den, 0.9f * den, s.color)
-            glowDot(cv, step1 * den, s.tabY * den, 0.9f * den, s.color)
-            glowDot(cv, step2 * den, s.entryY * den, 0.9f * den, s.color)
-            // one glowing dot travels from the tab to the panel
+            // soft glow under a thin coloured line
+            line.pathEffect = null
+            line.color = Ui.tint(s.color, 50); line.strokeWidth = 3f * den; cv.drawPath(path, line)
+            line.color = s.color; line.strokeWidth = 1f * den; cv.drawPath(path, line)
+            // solid dots at the tab end and at the two bends
+            dot.color = s.color
+            cv.drawCircle(tabEnd * den, s.tabY * den, 1.7f * den, dot)
+            cv.drawCircle(step1 * den, s.tabY * den, 1.3f * den, dot)
+            cv.drawCircle(step2 * den, s.entryY * den, 1.3f * den, dot)
+            // data flowing along the line: moving white dashes, a fading comet trail and a glowing head
             measure.setPath(path, false)
             val len = measure.length
             if (len > 0f) {
-                val ph = ((t / 1000f) * 0.16f + i * 0.23f) % 1f   // same speed and look as the old lines
+                val ph = (t * 0.16f + i * 0.23f) % 1f
+                line.pathEffect = DashPathEffect(floatArrayOf(2.3f * den, 5f * den), -t * 4f * den)
+                line.color = Ui.tint(s.color, 200); line.strokeWidth = 0.5f * den   // dashes in the line's own colour
+                cv.drawPath(path, line)
+                line.pathEffect = null
+                for (k in 0..6) {
+                    val f = (ph - k * 0.012f).coerceAtLeast(0f)
+                    measure.getPosTan(len * f, pos, null)
+                    dot.color = Ui.tint(s.color, (230 - k * 32).coerceAtLeast(0))   // comet dots in the line's colour
+                    cv.drawCircle(pos[0], pos[1], (1.4f - k * 0.15f).coerceAtLeast(0.6f) * den, dot)
+                }
                 measure.getPosTan(len * ph, pos, null)
-                glowDot(cv, pos[0], pos[1], 0.9f * den, s.color)
+                dot.color = Ui.tint(s.color, 90); cv.drawCircle(pos[0], pos[1], 3f * den, dot)
             }
         }
         postInvalidateOnAnimation()
