@@ -9,12 +9,16 @@ import android.widget.*
 
 class SettingsActivity : Page() {
     override val heading = "Settings"
+    // smaller text and spacing on this screen only (the other screens keep their size)
+    override val compact: Boolean get() = true
+
     override fun build() {
         title("Gemini API key")
         val key = EditText(this).apply {
             hint = "Paste your Gemini API key here"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             setText(prefs.getString("key", ""))
+            textSize = 11f
         }
         col.addView(key)
         btn("Save Gemini key") {
@@ -27,6 +31,7 @@ class SettingsActivity : Page() {
             hint = "Paste your Groq API key here (gsk_...)"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             setText(prefs.getString("groq_key", ""))
+            textSize = 11f
         }
         col.addView(groqKey)
         btn("Save Groq key") {
@@ -40,7 +45,9 @@ class SettingsActivity : Page() {
             try {
                 startForegroundService(Intent(this, JarvisService::class.java).setAction("ENROLL"))
                 Toast.makeText(this, "Jarvis will ask you to say 3 sentences. Stay in a quiet place.", Toast.LENGTH_LONG).show()
-            } catch (e: Exception) { Toast.makeText(this, "Could not start", Toast.LENGTH_SHORT).show() }
+            } catch (e: Exception) {
+                Toast.makeText(this, "Could not start", Toast.LENGTH_SHORT).show()
+            }
         }
         check("Listen only to my voice", "onlyme", false)
 
@@ -57,8 +64,11 @@ class SettingsActivity : Page() {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
         }
         btn("4. Keep Jarvis alive in background (battery)") {
-            try { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).setData(android.net.Uri.parse("package:$packageName"))) }
-            catch (e: Exception) { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(android.net.Uri.parse("package:$packageName"))) }
+            try {
+                startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).setData(Uri.parse("package:$packageName")))
+            } catch (e: Exception) {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(Uri.parse("package:$packageName")))
+            }
         }
         btn("3b. Turn on Notification access (Jarvis)") { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
     }
