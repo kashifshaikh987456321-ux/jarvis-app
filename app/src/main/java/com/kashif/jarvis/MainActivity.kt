@@ -61,7 +61,7 @@ class MainActivity : Activity() {
         // header: logo, JARVIS, version, and the ONLINE / OFFLINE pill on the right
         at(LogoView(this), 14, 13, 22, 22)
         at(TextView(this).apply { text = "JARVIS"; textSize = 14f; typeface = Ui.MONO; setTextColor(Ui.TEXT); letterSpacing = 0.22f; gravity = Gravity.CENTER_VERTICAL }, 46, 14, 66, 20)
-        at(TextView(this).apply { text = "v99"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.GRAY); gravity = Gravity.CENTER_VERTICAL }, 117, 16, 30, 14)
+        at(TextView(this).apply { text = "v103"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.GRAY); gravity = Gravity.CENTER_VERTICAL }, 117, 16, 30, 14)
         statusView = TextView(this).apply { textSize = 9f; typeface = Ui.MONO; letterSpacing = 0.1f; gravity = Gravity.CENTER }
         at(statusView, 276, 14, 72, 20)
 
@@ -106,7 +106,7 @@ class MainActivity : Activity() {
             text = "TERMINATE"; textSize = 8.5f; typeface = Ui.MONO; letterSpacing = 0.1f
             gravity = Gravity.CENTER; setTextColor(Ui.TEXT)
             background = TagBg(Color.rgb(60, 18, 26), Ui.RED, 4, d(7).toFloat())
-            setOnClickListener { stopService(Intent(this@MainActivity, JarvisService::class.java)) }
+            setOnClickListener { getSharedPreferences("jarvis", MODE_PRIVATE).edit().putBoolean("user_stop", true).apply(); stopService(Intent(this@MainActivity, JarvisService::class.java)) }
         }
         // TERMINATE only while Jarvis is on (kept in place while off); the mic is always shown on its right
         at(termBtn, 223, 211, 72, 19)
@@ -122,6 +122,7 @@ class MainActivity : Activity() {
                     if ((prefs.getString("key", "") ?: "").isBlank()) Toast.makeText(this@MainActivity, "Add your Gemini key in Settings first", Toast.LENGTH_LONG).show()
                     try { startForegroundService(Intent(this@MainActivity, JarvisService::class.java).putExtra("manual", true).putExtra("t", System.currentTimeMillis())) } catch (e: Exception) { Logx.add("Start fail: ${e.javaClass.simpleName}") }
                 } else {
+                    getSharedPreferences("jarvis", MODE_PRIVATE).edit().putBoolean("user_stop", true).apply()
                     stopService(Intent(this@MainActivity, JarvisService::class.java))
                 }
             }

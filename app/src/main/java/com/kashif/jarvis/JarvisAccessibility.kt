@@ -11,6 +11,19 @@ class JarvisAccessibility : AccessibilityService() {
         @Volatile var armedUntil = 0L
         @Volatile var latch: CountDownLatch? = null
         @Volatile var clicked = false
+        @Volatile var currentPkg = ""
+        const val BLOCKED = "__BLOCKED__"
+        private val BANK_APPS = setOf(
+            "net.one97.paytm", "com.phonepe.app", "com.google.android.apps.nbu.paisa.user", "in.org.npci.upiapp",
+            "com.sbi.lotusintouch", "com.snapwork.hdfc", "com.hdfcbank.mobilebanking", "com.axis.mobile",
+            "com.csam.icici.bank.imobile", "com.msf.kbank.mobile", "com.dbs.in.digibank", "com.kotak.mobile",
+            "com.bob.mobile", "com.indianbank.mobile", "com.pnb.pnbmobilebanking", "com.canarabank.mobility"
+        )
+        /** Bank / UPI apps: Jarvis never reads their screen */
+        fun isBankApp(pkg: String): Boolean {
+            val p = pkg.lowercase()
+            return BANK_APPS.contains(pkg) || p.contains("bank") || p.contains("upi") || p.contains("paisa") || p.contains("phonepe") || p.contains("paytm")
+        }
 
         @Volatile var playUntil = 0L
         @Volatile var playPkg = ""
@@ -57,6 +70,10 @@ class JarvisAccessibility : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {
+        if (e != null && e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            val p = e.packageName?.toString()
+            if (!p.isNullOrBlank()) currentPkg = p
+        }
         if (e != null) tryPlay(e)
         if (System.currentTimeMillis() > armedUntil) return
         val pkg = e?.packageName?.toString() ?: return
@@ -76,6 +93,26 @@ class JarvisAccessibility : AccessibilityService() {
             clicked = true
             latch?.countDown()
         }
+    }
+
+    /** Text on the current screen (passwords skipped). Returns BLOCKED for bank / UPI apps. */
+    fun readScreenText(maxChars: Int = 1500): String {
+        val root = rootInActiveWindow ?: return ""
+        val pkg = root.packageName?.toString() ?: ""
+        if (isBankApp(pkg)) return BLOCKED
+        val sb = StringBuilder()
+        collectText(root, sb, 0, maxChars)
+        return sb.toString()
+    }
+
+    private fun collectText(n: AccessibilityNodeInfo?, sb: StringBuilder, depth: Int, max: Int) {
+        if (n == null || depth > 40 || sb.length >= max) return
+        if (!n.isPassword) {
+            val t = n.text?.toString()?.trim().orEmpty()
+            val s = if (t.isNotEmpty()) t else n.contentDescription?.toString()?.trim().orEmpty()
+            if (s.isNotEmpty() && !sb.endsWith("$s | ")) sb.append(s).append(" | ")
+        }
+        for (i in 0 until n.childCount) collectText(n.getChild(i), sb, depth + 1, max)
     }
 
     override fun onInterrupt() {}

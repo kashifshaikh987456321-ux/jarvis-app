@@ -179,6 +179,10 @@ class JarvisService : Service() {
         p.edit().putString("start_hours", (hrs + hour).takeLast(14).joinToString(",")).apply()
         val quick = gapMin in 0..3
         val male = p.getString("gender", "female") == "male"
+        val today = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(java.util.Date())
+        // who stopped Jarvis last time: "user" (OFF / TERMINATE) or "system" (the phone's battery manager)
+        val phoneKilled = quick && (p.getString("last_stop_by", "") ?: "") == "system"
+        val askedToday = p.getString("restart_asked_day", "") == today
         val gapText = when {
             gapMin < 0 -> "Ye Kashif ne pehli baar Jarvis start kiya hai."
             gapMin < 60 -> "Jarvis $gapMin minute pehle band hua tha."
@@ -186,27 +190,31 @@ class JarvisService : Service() {
             else -> "Jarvis ${gapMin / 1440} din pehle band hua tha."
         }
         val usualText = if (usual >= 0) "Kashif aam taur par roz lagbhag $usual baje (24 ghante) Jarvis start karta hai." else ""
-        val prompt = "Kashif ne abhi Jarvis app start kiya hai. Ghanta abhi: $hour (24 ghante). $gapText $usualText " +
-            (if (quick) "Usne turant wapas start kiya hai, isliye halke se poochho ki pichli baar galti se band hua tha ya usne khud kiya tha. " else
-                "Is hisaab se jazbaat ke saath naya vakya bolo: agar bahut der baad aaya to yaad karne ya fikr karne wali baat (kya hua, kahan the, itni der kaise), " +
-                "agar aam time se kaafi late aaya to pyaar se poochho aaj late kyun, subah ho to fresh andaaz, raat ho to thakan ya aaram ki baat. ") +
+        val how = when {
+            phoneKilled && !askedToday -> "Phone ne Jarvis ko thodi der ke liye band kar diya tha. Ek chhota vakya bolo ki tum wapas aa gayi ho, aur bata do ki battery setting theek karne se ye nahi hoga. Bas ek baar bolna. "
+            phoneKilled -> "Tum abhi wapas aayi ho. Band hone ki baat mat chhedna, bas khushi se haan, wapas aa gayi jaisa chhota vakya bolo. "
+            quick -> "Kashif ne khud Jarvis band karke abhi wapas start kiya hai. Koi sawal mat poochho, bas khushi se haan, wapas aa gayi jaisa chhota vakya bolo. "
+            else -> "Pehle feel karo ki Kashif kaisa lag raha hai (time se aur pichhli baat se), phir uske hisaab se bolo. Agar bahut der baad aaya to yaad karne ya fikr karne wali baat (kya hua, kahan the, itni der kaise), agar aam time se late aaya to pyaar se poochho aaj late kyun, subah ho to fresh andaaz, raat ho to thakan ya aaram ki baat. "
+        }
+        if (phoneKilled && !askedToday) p.edit().putString("restart_asked_day", today).apply()
+        val prompt = "Kashif ne abhi Jarvis app start kiya hai. Ghanta abhi: $hour (24 ghante). $gapText $usualText " + how +
+            "Koi sawal mat poochho, plan wala sawal alag se poocha jayega. " +
             "Tum ${if (male) "male" else "female"} awaaz mein ho. 1-2 chhote Hinglish vakya, bilkul naye shabdon mein (har baar alag), emoji ya quotes nahi, [IGNORE] kabhi nahi." +
             Memory.context()
         var t = ""
         if (key.isNotBlank()) t = try { Gemini.simple(key, prompt, false).trim().replace("\n", " ").take(300) } catch (e: Exception) { "" }
-        if (t.isBlank() || t.contains("[IGNORE]")) t = if (quick) "Arre, wapas? Galti se band hua tha kya?" else "Main aa gayi hoon, bolo kya haal hai?"
+        if (t.isBlank() || t.contains("[IGNORE]")) t = if (quick) "Haan, wapas aa gayi!" else "Main aa gayi hoon!"
+        // nothing is spoken at START: session() speaks this after you say "Hey Jarvis"
+        val planQs = listOf(
+            "Aaj ka plan kya hai, kaam, padhai ya aaram?",
+            "Aaj kis cheez par focus karoge?",
+            "Aaj ka din kaisa jaane wala hai, koi bada kaam hai?",
+            "Aaj kya khaas karna hai, batao?")
+        welcomeText = if (quick) t else "$t ${planQs.random()}"
         Memory.log("j", t)
-        speak(t, true)
-        if (quick) return
-        val untold = Memory.takeUntoldDiary()
-        if (untold.isNotEmpty()) {
-            val msg = "Ek baat batani thi, maine nayi skill seekhi hai: " + untold.joinToString(", ") { it.substringBefore(" (") } + "."
-            Memory.log("j", msg); speak(msg, true)
-        }
-        val today = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(java.util.Date())
-        if (p.getString("last_brief", "") != today && key.isNotBlank()) {
-            speak("Ek second, aaj ka update nikalti hoon.", true)
-            doBriefing()
+        pendingBrief = ""
+        if (!quick && key.isNotBlank() && p.getString("last_brief", "") != today) {
+            doBriefing(speakNow = false)     // fetched now, spoken right after the greeting
             if (briefOk) p.edit().putString("last_brief", today).apply()
         }
     }
@@ -270,10 +278,13 @@ class JarvisService : Service() {
     private fun session() {
         Logx.active = true
         try {
-            val g = nextGreet ?: greeting()
+            val g = welcomeText ?: nextGreet ?: greeting()
+            welcomeText = null
             nextGreet = null
             usedGreets.add(g); while (usedGreets.size > 8) usedGreets.removeAt(0)
             speak(g, true)
+            val b = pendingBrief; pendingBrief = ""
+            if (b.isNotBlank()) speak(b, true)
             prefetchGreeting()
             var idleCount = 0
             var last = System.currentTimeMillis()
@@ -327,7 +338,7 @@ class JarvisService : Service() {
 
     @Volatile private var briefOk = false
 
-    private fun doBriefing(): String {
+    private fun doBriefing(speakNow: Boolean = true): String {
         val key = getSharedPreferences("jarvis", MODE_PRIVATE).getString("key", "") ?: ""
         if (key.isBlank()) return "Pehle app mein Gemini key daal do."
         val dt = Tools.run("get_datetime", JSONObject(), this)
@@ -347,7 +358,8 @@ class JarvisService : Service() {
         history.put(JSONObject().put("role", "model").put("parts", JSONArray().put(JSONObject().put("text", out))))
         briefOk = out.isNotBlank() && !out.startsWith("Briefing nahi")
         Memory.log("j", out)
-        speak(out, true)
+        if (speakNow) { speak(out, true); return "" }
+        pendingBrief = if (briefOk) out else ""
         return ""
     }
 
@@ -411,7 +423,7 @@ class JarvisService : Service() {
     }
 
     private fun isFullStop(t: String): Boolean =
-        Regex("pura band|poora band|poori tarah|puri tarah|completely|fully off|kill|पूरा बंद|पूरी तरह").containsMatchIn(t.lowercase())
+        Regex("pura band|poora band|poori tarah|puri tarah|completely|fully off|\\bkill\\b|पूरा बंद|पूरी तरह").containsMatchIn(t.lowercase())
 
     /** "Jarvis off/shutdown/band ho jao": sab kaam band, sirf "Hey Jarvis"/"Jarvis on" ka intezaar (offline, Gemini ko kuch nahi jata) */
     private fun sleepMode() {
@@ -436,6 +448,7 @@ class JarvisService : Service() {
 
     private fun shutdown() {
         Logx.add("Shutdown")
+        getSharedPreferences("jarvis", MODE_PRIVATE).edit().putBoolean("user_stop", true).apply()
         quickSay("Theek hai, band ho rahi hoon. Bye!")
         running = false
         main.post {
@@ -597,6 +610,8 @@ class JarvisService : Service() {
     )
     private var lastGreet = -1
     @Volatile private var nextGreet: String? = null
+    @Volatile private var welcomeText: String? = null   // greeting + plan question, spoken after "Hey Jarvis"
+    @Volatile private var pendingBrief = ""            // briefing fetched at START, spoken after the greeting
     private val usedGreets = ArrayList<String>()
 
     /** Agli baar ke liye Gemini se bilkul naya greeting pehle se bana ke rakho (taaki bulane par der na lage) */
@@ -827,7 +842,9 @@ class JarvisService : Service() {
         Overlay.hide(applicationContext)
         inst = null
         running = false
-        getSharedPreferences("jarvis", MODE_PRIVATE).edit().putLong("last_stop", System.currentTimeMillis()).apply()
+        val sp = getSharedPreferences("jarvis", MODE_PRIVATE)
+        val byUser = sp.getBoolean("user_stop", false)
+        sp.edit().putLong("last_stop", System.currentTimeMillis()).putString("last_stop_by", if (byUser) "user" else "system").putBoolean("user_stop", false).apply()
         try { wl?.release() } catch (e: Exception) {}
         wake?.stop(); wake?.shutdown()
         tts?.shutdown()
