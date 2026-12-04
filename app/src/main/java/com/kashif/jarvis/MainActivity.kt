@@ -28,6 +28,7 @@ class MainActivity : Activity() {
     private lateinit var dateView: TextView
     private lateinit var termBtn: TextView
     private var showLog = false
+    private var forceScroll = false
     private var lastLog = ""
     private var tickN = 0
     private var worldLoading = false
@@ -61,7 +62,7 @@ class MainActivity : Activity() {
         // header: logo, JARVIS, version, and the ONLINE / OFFLINE pill on the right
         at(LogoView(this), 14, 13, 22, 22)
         at(TextView(this).apply { text = "JARVIS"; textSize = 14f; typeface = Ui.MONO; setTextColor(Ui.TEXT); letterSpacing = 0.22f; gravity = Gravity.CENTER_VERTICAL }, 46, 14, 66, 20)
-        at(TextView(this).apply { text = "v103"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.GRAY); gravity = Gravity.CENTER_VERTICAL }, 117, 16, 30, 14)
+        at(TextView(this).apply { text = "v109"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.GRAY); gravity = Gravity.CENTER_VERTICAL }, 117, 16, 30, 14)
         statusView = TextView(this).apply { textSize = 9f; typeface = Ui.MONO; letterSpacing = 0.1f; gravity = Gravity.CENTER }
         at(statusView, 276, 14, 72, 20)
 
@@ -168,6 +169,7 @@ class MainActivity : Activity() {
         chatScroll = ScrollView(this).apply {
             addView(chat, ViewGroup.LayoutParams(-1, -2))
             isVerticalScrollBarEnabled = true
+            setOnTouchListener { v, _ -> v.parent?.requestDisallowInterceptTouchEvent(true); false }
             isFillViewport = false
             overScrollMode = android.view.View.OVER_SCROLL_ALWAYS
         }
@@ -192,7 +194,7 @@ class MainActivity : Activity() {
             if (t.isNotEmpty()) {
                 val s = JarvisService.inst
                 if (s == null || !isRunning()) Toast.makeText(this, "Start Jarvis first", Toast.LENGTH_SHORT).show()
-                else { s.typed(t); input.setText("") }
+                else { forceScroll = true; s.typed(t); input.setText("") }
             }
         }
         send.setOnClickListener { doSend() }
@@ -258,6 +260,8 @@ class MainActivity : Activity() {
         val key = (if (showLog) "L" else "V") + items.joinToString("\u0001")
         if (key == lastLog) return
         lastLog = key
+        val atBottom = !chatScroll.canScrollVertically(1) || forceScroll
+        forceScroll = false
         chat.removeAllViews()
         if (!showLog) {
             var any = false
@@ -280,7 +284,7 @@ class MainActivity : Activity() {
                 setPadding(0, d(3), 0, d(3))
             })
         }
-        chatScroll.post {
+        if (atBottom) chatScroll.post {
             chatScroll.fullScroll(View.FOCUS_DOWN)
             chatScroll.postDelayed({ chatScroll.fullScroll(View.FOCUS_DOWN) }, 120)
         }
