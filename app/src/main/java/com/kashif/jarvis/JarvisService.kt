@@ -28,6 +28,10 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
+// Naya update aaye to Jarvis start par ek baar ye bolega. Har update par version aur text badlo.
+private const val WHATS_NEW_VER = "v112"
+private const val WHATS_NEW = "Naye update mein: ab Jarvis har baat ka jawab dega, aur jo baat chhoot rahi thi wo log mein dikhegi."
+
 class JarvisService : Service() {
     private val main = Handler(Looper.getMainLooper())
     companion object { @Volatile var inst: JarvisService? = null }
@@ -64,12 +68,14 @@ class JarvisService : Service() {
         return same.toDouble() / hw.size >= 0.5
     }
     @Volatile private var lastHeard = ""
+    @Volatile private var lastHeardAt = 0L
     @Volatile private var asleep = false
     private var wl: android.os.PowerManager.WakeLock? = null
 
     @Volatile private var manualStart = false
 
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
+        Keys.init(this)
         if (i == null) Logx.add("Android restarted Jarvis (the system had stopped it)")
         inst = this
         Overlay.start(applicationContext)
@@ -152,7 +158,7 @@ class JarvisService : Service() {
             wake?.shutdown()
             val w = WakeLoop(m, true, { asleep }, { pcm ->
                 val k = getSharedPreferences("jarvis", MODE_PRIVATE).getString("key", "") ?: ""
-                k.isBlank() || Gemini.confirmWake(k, pcm)
+                true   // wake ki double check band (jawab jaldi aaye)
             }) { if (!busy) { busy = true; main.post { onWake() } } }
             wake = w
             w.start()
@@ -210,7 +216,10 @@ class JarvisService : Service() {
             "Aaj kis cheez par focus karoge?",
             "Aaj ka din kaisa jaane wala hai, koi bada kaam hai?",
             "Aaj kya khaas karna hai, batao?")
-        welcomeText = if (quick) t else "$t ${planQs.random()}"
+        // naya update aaya ho to ek baar bolo ki kya naya hai
+        val seenVer = p.getString("seen_ver", "") ?: ""
+        val newNote = if (seenVer != WHATS_NEW_VER) { p.edit().putString("seen_ver", WHATS_NEW_VER).apply(); " " + WHATS_NEW } else ""
+        welcomeText = (if (quick) t else "$t ${planQs.random()}") + newNote
         Memory.log("j", t)
         pendingBrief = ""
         if (!quick && key.isNotBlank() && p.getString("last_brief", "") != today) {
@@ -241,17 +250,35 @@ class JarvisService : Service() {
     private fun thinkTyped(text: String): String {
         val reply = think(text)
         if (reply.isNotBlank()) return reply
-        // [IGNORE] aaya — force simple reply
+        return forceSimple(text)
+    }
+
+    /** Jab brain ne [IGNORE] bola, par user ne Jarvis se hi baat ki hai: hamesha ek seedha jawab. Gemini, phir OpenRouter, phir Groq. */
+    private fun forceSimple(text: String): String {
         val p = getSharedPreferences("jarvis", MODE_PRIVATE)
         val key = p.getString("key", "") ?: ""
         val groqKey = p.getString("groq_key", "") ?: ""
-        if (key.isBlank() && groqKey.isBlank()) return "Pehle API key daal do settings mein."
-        val prompt = "Kashif ne type kiya: \"$text\". Iska seedha jawab do 1-2 Hinglish vakya mein."
-        return try {
-            if (key.isNotBlank()) Gemini.simple(key, prompt, false).trim().take(200).ifBlank { "Haan, bolo?" }
-            else "Groq se pooch raha hoon..."
-        } catch (e: Exception) { "Haan bolo, kya chahiye?" }
+        val orKey = p.getString("openrouter_key", "") ?: ""
+        val prompt = "Kashif ne kaha: \"$text\". Iska seedha, dostana jawab do, 1-2 Hinglish vakya mein. [IGNORE] mat likho."
+        val one = JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt))))
+        if (key.isNotBlank()) try {
+            val t = Gemini.simple(key, prompt, false).trim().take(200)
+            if (t.isNotBlank() && !t.contains("[IGNORE]")) return t
+        } catch (e: Exception) { Logx.add("Gemini forced fail: ${e.javaClass.simpleName}") }
+        if (orKey.isNotBlank()) try {
+            val t = oneShotText(OpenRouter.call(orKey, Gemini.SYSTEM, one))
+            if (t.isNotBlank()) return t
+        } catch (e: Exception) { Logx.add("OpenRouter forced fail: ${e.javaClass.simpleName}") }
+        if (groqKey.isNotBlank()) try {
+            val t = oneShotText(Groq.call(groqKey, Gemini.SYSTEM, one, Tools.declarations()))
+            if (t.isNotBlank()) return t
+        } catch (e: Exception) { Logx.add("Groq forced fail: ${e.javaClass.simpleName}") }
+        return "Haan bolo, kya chahiye?"
     }
+
+    private fun oneShotText(resp: JSONObject?): String =
+        resp?.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")
+            ?.optJSONArray("parts")?.optJSONObject(0)?.optString("text", "")?.trim() ?: ""
 
     private val idleLines = ArrayList<String>()
 
@@ -308,7 +335,7 @@ class JarvisService : Service() {
                 if (isExit(said)) { speak("Theek hai, jab zarurat ho bula lena.", true); break }
                 // beech mein bola tha: pehle jo bol rahi thi wo poora karo, phir is baat ka jawab
                 if (GeminiVoice.canResume() || resumeSentences.isNotEmpty()) resumeSpeech()
-                val reply = if (Regex("briefing|ब्रीफिंग|ब्रिफिंग|aaj ka update|आज का अपडेट|update batao|अपडेट बताओ|aaj ka haal|आज का हाल", RegexOption.IGNORE_CASE).containsMatchIn(said)) doBriefing() else think(said)
+                val reply = if (Regex("briefing|ब्रीफिंग|ब्रिफिंग|aaj ka update|आज का अपडेट|update batao|अपडेट बताओ|aaj ka haal|आज का हाल", RegexOption.IGNORE_CASE).containsMatchIn(said)) doBriefing() else think(said).ifBlank { Logx.add("(ignore hua, ab jawab de raha hoon)"); forceSimple(said) }
                 if (reply.isNotBlank()) { Memory.log("u", said); Memory.log("j", reply) }
                 speak(reply)
                 last = System.currentTimeMillis()
@@ -459,11 +486,21 @@ class JarvisService : Service() {
         }
     }
 
+    /** Backup brain ka jawab history mein daalo. [IGNORE] ho to "" (kuch mat bolo). null = jawab nahi aaya. */
+    private fun useFallback(resp: JSONObject?): String? {
+        val content = resp?.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content") ?: return null
+        history.put(content)
+        val t = content.optJSONArray("parts")?.optJSONObject(0)?.optString("text", "") ?: ""
+        if (t.contains("[IGNORE]")) { Logx.add("(not addressed to Jarvis, ignored)"); return "" }
+        return t.ifBlank { "Theek hai." }
+    }
+
     private fun think(text: String, retry: Boolean = true): String {
         val p = getSharedPreferences("jarvis", MODE_PRIVATE)
         val key = p.getString("key", "") ?: ""
         val groqKey = p.getString("groq_key", "") ?: ""
-        if (key.isBlank() && groqKey.isBlank()) return "Pehle app mein Gemini key daal do."
+        val orKey = p.getString("openrouter_key", "") ?: ""
+        if (key.isBlank() && groqKey.isBlank() && orKey.isBlank()) return "Pehle app mein Gemini key daal do."
         var msg = text
         if (Regex("mausam|weather|मौसम|temperature|baarish|barish|बारिश|गर्मी|ठंड|garmi|thand", RegexOption.IGNORE_CASE).containsMatchIn(text)) {
             val w = Tools.run("get_weather", JSONObject(), this)
@@ -519,26 +556,30 @@ class JarvisService : Service() {
                 }
                 val isQuota = em.contains("429") || em.contains("503") || em.contains("quota", true) || em.contains("SocketTimeout")
                 if (!isQuota) return "Gemini se connect nahi ho paaya, $em."
-                Logx.add("Gemini quota/error — Groq fallback try kar raha hoon")
+                Logx.add("Gemini quota/error — OpenRouter/Groq backup try kar raha hoon")
                 geminiDead = true
             }
         }
 
-        // ── Groq fallback ─────────────────────────────────────────────────
-        if (geminiDead && groqKey.isNotBlank()) {
-            try {
-                val systemFull = Gemini.SYSTEM + extra
-                val resp = Groq.call(groqKey, systemFull, history, Tools.declarations())
-                if (resp != null) {
-                    val content = resp.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")
-                    if (content != null) {
-                        history.put(content)
-                        val t = content.optJSONArray("parts")?.optJSONObject(0)?.optString("text", "") ?: ""
-                        if (t.contains("[IGNORE]")) { Logx.add("(not addressed to Jarvis, ignored)"); return "" }
-                        return t.ifBlank { "Theek hai." }
-                    }
-                }
-            } catch (e: Exception) { Logx.add("Groq bhi fail: ${e.javaClass.simpleName}") }
+        // ── Backup brain: pehle OpenRouter, phir Groq. Dono ko tools diye hain, to app/call/SMS/music waise hi chalte hain. ──
+        if (geminiDead) {
+            val sysFb = Gemini.SYSTEM + extra + "\n\n(Abhi Gemini ki limit khatam hai, backup brain chal raha hai. Tools bilkul waise chalte hain jaise Gemini par. Tool ka result aaye to usi ke hisaab se saaf jawab do, jhooth mat bolo.)"
+            val decls = Tools.declarations()
+            val exec: (String, JSONObject) -> String = { n, a -> Tools.run(n, a, this) }
+            fun done(r: Oai.Res): String? {
+                val t = r.text ?: return if (r.ran) "Kaam kar diya, par jawab banane mein dikkat aayi." else null
+                val resp = JSONObject().put("candidates", JSONArray().put(JSONObject().put("content",
+                    JSONObject().put("role", "model").put("parts", JSONArray().put(JSONObject().put("text", t))))))
+                return useFallback(resp) ?: t
+            }
+            if (orKey.isNotBlank()) {
+                try { val out = done(OpenRouter.withTools(orKey, sysFb, history, decls, exec)); if (out != null) return out }
+                catch (e: Exception) { Logx.add("OpenRouter bhi fail: ${e.javaClass.simpleName}") }
+            }
+            if (groqKey.isNotBlank()) {
+                try { val out = done(Groq.withTools(groqKey, sysFb, history, decls, exec)); if (out != null) return out }
+                catch (e: Exception) { Logx.add("Groq bhi fail: ${e.javaClass.simpleName}") }
+            }
             return "Abhi koi bhi service kaam nahi kar rahi, thodi der baad try karo."
         }
 
@@ -788,20 +829,21 @@ class JarvisService : Service() {
                 Viz.state = "thinking"
             }
             if (isMine(c)) { pcm = c; break }
+            Logx.add("(meri awaaz nahi lagi, ignored)")
         }
         if (pcm == null) return null
         val key = getSharedPreferences("jarvis", MODE_PRIVATE).getString("key", "") ?: ""
         if (key.isNotBlank()) {
             try {
                 val txt = Gemini.transcribe(key, pcm, Tools.contactNames(this))
-                if (txt.split(Regex("\\s+")).size > 40) { return null }      // lamba = aas-paas ki baat-cheet, command nahi
+                if (txt.split(Regex("\\s+")).size > 40) { Logx.add("(bahut lamba, ignored)"); return null }      // lamba = aas-paas ki baat-cheet, command nahi
                 val clean = txt.trim()
                 if (clean.isBlank()) return null
                 if (Regex("^[<\\[(].*[>\\])]$").matches(clean)) return null                  // <noise>, [music] jaise
                 val norm = clean.lowercase().replace(Regex("[^\\p{L}\\p{N} ]"), "").trim()
-                if (norm.split(" ").size >= 5 && norm == lastHeard) { Logx.add("(repeat, ignored)"); return null }
+                if (norm.split(" ").size >= 5 && norm == lastHeard && System.currentTimeMillis() - lastHeardAt < 12000) { Logx.add("(repeat, ignored)"); return null }
                 if (isEcho(clean)) { Logx.add("(own voice, ignored)"); return null }
-                lastHeard = norm
+                lastHeard = norm; lastHeardAt = System.currentTimeMillis()
                 return clean
             } catch (e: Exception) {
                 Logx.add("Transcribe fail (${e.message}), using phone STT")

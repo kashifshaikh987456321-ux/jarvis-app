@@ -89,7 +89,7 @@ object GeminiVoice {
     private fun reserve(ctx: Context, wait: Boolean): Boolean {
         val p = ctx.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
         val tier1 = p.getBoolean("tier1", false)
-        val daily = if (tier1) 95 else 9
+        val daily = (if (tier1) 95 else 9) * maxOf(1, Keys.count())
         val gap = if (tier1) 6500L else 21000L           // free: 3/min, tier1: 10/min
         val d = pday()
         val n = if (p.getString("tts_day", "") == d) p.getInt("tts_n", 0) else 0
@@ -100,9 +100,13 @@ object GeminiVoice {
         return true
     }
 
-    private fun markExhausted(ctx: Context) {
-        ctx.getSharedPreferences("jarvis", Context.MODE_PRIVATE).edit()
-            .putString("tts_day", pday()).putInt("tts_n", 99).apply()
+    /** Saari keys try karo (jo thandi nahi hain). Sab khatam ho to null -> Edge/phone voice. */
+    private fun fetchAny(key: String, text: String, voice: String, gender: String): ByteArray? {
+        for (k in Keys.order(key, "tts")) {
+            try { return fetch(k, text, voice, gender) }
+            catch (q: TtsQuota) { continue }
+        }
+        return null
     }
 
     private fun sha(s: String): String =
@@ -110,7 +114,7 @@ object GeminiVoice {
 
     /** Plays text in the Gemini voice. Returns false if it could not (caller falls back to phone voice). */
     fun say(ctx: Context, key: String, text: String, wait: Boolean = false): Boolean {
-        if (key.isBlank() || text.isBlank() || text.length > 1500) return false
+        if (text.isBlank() || text.length > 1500 || Keys.order(key, "tts").isEmpty()) return false
         cancel = false
         return try {
             val sp = ctx.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
@@ -120,7 +124,7 @@ object GeminiVoice {
             var pcm: ByteArray? = if (f.exists()) f.readBytes() else null
             if (pcm == null) {
                 if (!reserve(ctx, wait)) { Logx.add("Gemini voice: limit or gap, using phone voice"); return false }
-                pcm = fetch(ctx, key, text, voice, gender) ?: return false
+                pcm = fetchAny(key, text, voice, gender) ?: return false
                 f.writeBytes(pcm)
             }
             lastPcm = pcm; lastPos = 0
@@ -132,7 +136,7 @@ object GeminiVoice {
         }
     }
 
-    private fun fetch(ctx: Context, key: String, text: String, voice: String, gender: String): ByteArray? {
+    private fun fetch(key: String, text: String, voice: String, gender: String): ByteArray? {
         val body = JSONObject()
             .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", style(gender) + text)))))
             .put("generationConfig", JSONObject()
@@ -146,7 +150,7 @@ object GeminiVoice {
         c.outputStream.use { it.write(body.toString().toByteArray()) }
         val code = c.responseCode
         val resp = (if (code in 200..299) c.inputStream else c.errorStream).bufferedReader().readText()
-        if (code == 429) { markExhausted(ctx); Logx.add("Gemini voice 429: limit reached"); return null }
+        if (code == 429) { Keys.cool(key, "tts", Keys.msToPtMidnight()); Logx.add("Gemini voice 429: key ${Keys.tag(key)} limit, agli key"); throw TtsQuota() }
         if (code !in 200..299) { Logx.add("Gemini voice HTTP $code"); return null }
         val data = JSONObject(resp).optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")
             ?.optJSONArray("parts")?.optJSONObject(0)?.optJSONObject("inlineData")?.optString("data")
@@ -176,3 +180,5 @@ object GeminiVoice {
         this.track = null
     }
 }
+
+private class TtsQuota : Exception()

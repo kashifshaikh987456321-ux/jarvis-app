@@ -121,7 +121,6 @@ object Memory {
                 val o = JSONObject().put("t", now()).put("r", role).put("x", text.take(600))
                 f("convo.jsonl").appendText(o.toString() + "\n")
                 try { bak?.let { File(it, "convo.jsonl").appendText(o.toString() + "\n") } } catch (e: Exception) {}
-                if (f("convo.jsonl").length() > 3_000_000) trimLog()
             } catch (e: Exception) { Logx.add("Memory log fail: ${e.javaClass.simpleName}") }
         }
     }

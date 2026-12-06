@@ -7,12 +7,10 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 // ── Groq fallback brain ────────────────────────────────────────────────────
-object Groq {
-    private const val BASE = "https://api.groq.com/openai/v1/chat/completions"
-    private val MODELS = listOf("llama-3.1-8b-instant", "llama3-8b-8192", "mixtral-8x7b-32768")
-
-    fun call(key: String, system: String, history: JSONArray, tools: JSONArray): JSONObject? {
-        if (key.isBlank()) return null
+/** OpenAI jaisi API (Groq, OpenRouter) ko Gemini jaise jawab mein badalta hai. Tools abhi nahi bhejte. */
+object Compat {
+    /** History (Gemini format) ko OpenAI messages mein badalta hai. */
+    fun msgsFrom(system: String, history: JSONArray): JSONArray {
         val msgs = JSONArray()
         msgs.put(JSONObject().put("role", "system").put("content", system))
         for (i in 0 until history.length()) {
@@ -31,17 +29,23 @@ object Groq {
                     sb.append("[result:${fr.optJSONObject("response")?.optString("result")}]")
                 }
             }
-            val groqRole = when (role) { "model" -> "assistant"; "user" -> "user"; else -> continue }
-            if (sb.isNotBlank()) msgs.put(JSONObject().put("role", groqRole).put("content", sb.toString()))
+            val mRole = when (role) { "model" -> "assistant"; "user" -> "user"; else -> continue }
+            if (sb.isNotBlank()) msgs.put(JSONObject().put("role", mRole).put("content", sb.toString()))
         }
-        for (model in MODELS) {
+        return msgs
+    }
+
+    fun call(base: String, key: String, models: List<String>, tag: String, system: String, history: JSONArray): JSONObject? {
+        if (key.isBlank()) return null
+        val msgs = msgsFrom(system, history)
+        for (model in models) {
             try {
                 val body = JSONObject()
                     .put("model", model)
                     .put("messages", msgs)
                     .put("max_tokens", 300)
                     .put("temperature", 0.7)
-                val c = URL(BASE).openConnection() as HttpURLConnection
+                val c = URL(base).openConnection() as HttpURLConnection
                 c.requestMethod = "POST"; c.connectTimeout = 20000; c.readTimeout = 40000; c.doOutput = true
                 c.setRequestProperty("Content-Type", "application/json")
                 c.setRequestProperty("Authorization", "Bearer $key")
@@ -49,7 +53,7 @@ object Groq {
                 val code = c.responseCode
                 val text = (if (code in 200..299) c.inputStream else c.errorStream).bufferedReader().readText()
                 if (code in 200..299) {
-                    Logx.add("Groq fallback: $model")
+                    Logx.add("$tag fallback: $model")
                     val content = JSONObject(text).optJSONArray("choices")?.optJSONObject(0)
                         ?.optJSONObject("message")?.optString("content") ?: return null
                     return JSONObject().put("candidates", JSONArray().put(
@@ -57,12 +61,35 @@ object Groq {
                             .put("role", "model")
                             .put("parts", JSONArray().put(JSONObject().put("text", content))))))
                 }
-                Logx.add("Groq $model HTTP $code")
-                if (code == 429) continue
-            } catch (e: Exception) { Logx.add("Groq error: ${e.javaClass.simpleName}") }
+                Logx.add("$tag $model HTTP $code")
+            } catch (e: Exception) { Logx.add("$tag error: ${e.javaClass.simpleName}") }
         }
         return null
     }
+}
+
+// Backup brain 1: OpenRouter (free models). Model IDs OpenRouter ke free list se; HTTP 404 aaye to ID badalni hogi.
+object OpenRouter {
+    private const val BASE = "https://openrouter.ai/api/v1/chat/completions"
+    private val MODELS = listOf("meta-llama/llama-3.3-70b-instruct:free", "openai/gpt-oss-120b:free")
+
+    fun call(key: String, system: String, history: JSONArray): JSONObject? =
+        Compat.call(BASE, key, MODELS, "OpenRouter", system, history)
+
+    fun withTools(key: String, system: String, history: JSONArray, decls: JSONArray, exec: (String, JSONObject) -> String): Oai.Res =
+        Oai.run(BASE, key, MODELS, "OpenRouter", system, history, decls, exec)
+}
+
+// Backup brain 2: Groq
+object Groq {
+    private const val BASE = "https://api.groq.com/openai/v1/chat/completions"
+    private val MODELS = listOf("llama-3.3-70b-versatile", "llama-3.1-8b-instant")
+
+    fun call(key: String, system: String, history: JSONArray, tools: JSONArray): JSONObject? =
+        Compat.call(BASE, key, MODELS, "Groq", system, history)
+
+    fun withTools(key: String, system: String, history: JSONArray, decls: JSONArray, exec: (String, JSONObject) -> String): Oai.Res =
+        Oai.run(BASE, key, MODELS, "Groq", system, history, decls, exec)
 }
 
 object Gemini {
@@ -98,7 +125,7 @@ EMERGENCY: sirf tab sos tool use karo jab Kashif saaf 'SOS' ya 'help' bole. Khud
         "quota=$id retry=$delay"
     } catch (e: Exception) { "" }
 
-    private fun post(key: String, body: JSONObject): JSONObject {
+    private fun postModels(key: String, body: JSONObject): JSONObject {
         var last = ""
         for (model in MODELS) {
             for (attempt in 0..1) {
@@ -132,6 +159,33 @@ EMERGENCY: sirf tab sos tool use karo jab Kashif saaf 'SOS' ya 'help' bole. Khud
             }
         }
         throw RuntimeException(last)
+    }
+
+    /** Sab saved keys try karo: limit (429/503) aaye to agli key par jao. */
+    private fun post(key: String, body: JSONObject): JSONObject {
+        var last = ""
+        for (k in Keys.order(key, "brain")) {
+            try {
+                return postModels(k, body)
+            } catch (e: RuntimeException) {
+                last = e.message ?: "error"
+                if (last.contains("429") || last.contains("503")) {
+                    Keys.cool(k, "brain", 60_000L)
+                    Logx.add("Key ${Keys.tag(k)} $last, agli key try")
+                    continue
+                }
+                throw e
+            }
+        }
+        throw RuntimeException(if (last.isBlank()) "HTTP 429 (sab keys ki limit)" else last)
+    }
+
+    /** Settings ke Test button ke liye: ek hi key, bina rotation ke. */
+    fun ping(key: String): String {
+        val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("role", "user")
+            .put("parts", JSONArray().put(JSONObject().put("text", "Sirf ek shabd mein jawab do: ok")))))
+        postModels(key, body)
+        return "OK"
     }
 
     private fun sys(extra: String = "") = JSONObject().put("parts", JSONArray().put(JSONObject().put("text", SYSTEM + extra)))
@@ -237,4 +291,82 @@ object Logx {
     @Synchronized fun dump(): String = shown.takeLast(30).joinToString("\n")
 
     @Synchronized fun dumpAll(): String = all.joinToString("\n")
+}
+
+// ── Backup brain ke tools: OpenRouter/Groq OpenAI format mein tools chalate hain ──
+object Oai {
+    class Res(val text: String?, val ran: Boolean)
+
+    /** Gemini wale tool declarations ko OpenAI format mein badalta hai (type OBJECT -> object). */
+    fun tools(decls: JSONArray): JSONArray {
+        val out = JSONArray()
+        for (i in 0 until decls.length()) {
+            val d = decls.getJSONObject(i)
+            val fn = JSONObject().put("name", d.getString("name")).put("description", d.optString("description"))
+            val params = d.optJSONObject("parameters")
+            fn.put("parameters", if (params != null) lower(params) else JSONObject().put("type", "object").put("properties", JSONObject()))
+            out.put(JSONObject().put("type", "function").put("function", fn))
+        }
+        return out
+    }
+
+    private fun lower(o: JSONObject): JSONObject {
+        val r = JSONObject()
+        val it = o.keys()
+        while (it.hasNext()) {
+            val k = it.next()
+            val v = o.get(k)
+            r.put(k, when (v) {
+                is JSONObject -> lower(v)
+                is String -> if (k == "type") v.lowercase() else v
+                else -> v
+            })
+        }
+        return r
+    }
+
+    /** Tool loop. Agar koi tool chal chuka ho to dusre model/service par dobara nahi jaate (SMS dobara na jaye). */
+    fun run(base: String, key: String, models: List<String>, tag: String, system: String,
+            history: JSONArray, decls: JSONArray, exec: (String, JSONObject) -> String): Res {
+        if (key.isBlank()) return Res(null, false)
+        val start = Compat.msgsFrom(system, history)
+        val tl = tools(decls)
+        var ran = false
+        for (model in models) {
+            val conv = JSONArray(start.toString())
+            var answer: String? = null
+            try {
+                for (round in 0 until 4) {
+                    val body = JSONObject().put("model", model).put("messages", conv).put("tools", tl)
+                        .put("tool_choice", "auto").put("max_tokens", 400).put("temperature", 0.7)
+                    val c = URL(base).openConnection() as HttpURLConnection
+                    c.requestMethod = "POST"; c.connectTimeout = 20000; c.readTimeout = 40000; c.doOutput = true
+                    c.setRequestProperty("Content-Type", "application/json")
+                    c.setRequestProperty("Authorization", "Bearer $key")
+                    c.outputStream.use { it.write(body.toString().toByteArray()) }
+                    val code = c.responseCode
+                    val text = (if (code in 200..299) c.inputStream else c.errorStream).bufferedReader().readText()
+                    if (code !in 200..299) { Logx.add("$tag $model HTTP $code"); break }
+                    val msg = JSONObject(text).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message") ?: break
+                    val calls = msg.optJSONArray("tool_calls")
+                    if (calls == null || calls.length() == 0) { answer = msg.optString("content", "").trim(); break }
+                    conv.put(JSONObject().put("role", "assistant").put("content", msg.optString("content", "")).put("tool_calls", calls))
+                    for (j in 0 until calls.length()) {
+                        val tc = calls.getJSONObject(j)
+                        val fn = tc.getJSONObject("function")
+                        val name = fn.optString("name")
+                        val args = try { JSONObject(fn.optString("arguments", "{}")) } catch (e: Exception) { JSONObject() }
+                        ran = true
+                        Logx.add("Tool: $name $args")
+                        val r = exec(name, args)
+                        Logx.add("Result: ${r.take(160)}")
+                        conv.put(JSONObject().put("role", "tool").put("tool_call_id", tc.optString("id")).put("content", r))
+                    }
+                }
+            } catch (e: Exception) { Logx.add("$tag error: ${e.javaClass.simpleName}") }
+            if (answer != null) { Logx.add("$tag fallback (tools): $model"); return Res(answer.ifBlank { "Theek hai." }, ran) }
+            if (ran) return Res(null, true)
+        }
+        return Res(null, false)
+    }
 }

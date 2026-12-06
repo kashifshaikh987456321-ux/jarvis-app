@@ -1,6 +1,7 @@
 package com.kashif.jarvis
 
 import android.Manifest
+import android.graphics.Color
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -13,31 +14,9 @@ class SettingsActivity : Page() {
     override val compact: Boolean get() = true
 
     override fun build() {
-        title("Gemini API key")
-        val key = EditText(this).apply {
-            hint = "Paste your Gemini API key here"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setText(prefs.getString("key", ""))
-            textSize = 11f
-        }
-        col.addView(key)
-        btn("Save Gemini key") {
-            prefs.edit().putString("key", key.text.toString().trim()).apply()
-            Toast.makeText(this, "Gemini key saved", Toast.LENGTH_SHORT).show()
-        }
-
-        title("Groq API key (brain fallback)")
-        val groqKey = EditText(this).apply {
-            hint = "Paste your Groq API key here (gsk_...)"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setText(prefs.getString("groq_key", ""))
-            textSize = 11f
-        }
-        col.addView(groqKey)
-        btn("Save Groq key") {
-            prefs.edit().putString("groq_key", groqKey.text.toString().trim()).apply()
-            Toast.makeText(this, "Groq key saved", Toast.LENGTH_SHORT).show()
-        }
+        title("API keys")
+        note("Gemini keys (5 tak), OpenRouter aur Groq ki keys ek alag panel mein hain.")
+        btn("Open API keys panel") { startActivity(Intent(this, KeysActivity::class.java)) }
 
         title("Only my voice")
         note("Jarvis learns your voice and ignores other people, TV and background talk.")

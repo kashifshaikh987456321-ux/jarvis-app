@@ -30,6 +30,7 @@
         <activity android:name=".CharacterActivity" android:exported="false" />
         <activity android:name=".MemoryActivity" android:exported="false" />
         <activity android:name=".SkillsActivity" android:exported="false" />
+        <activity android:name=".KeysActivity" android:exported="false" />
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
