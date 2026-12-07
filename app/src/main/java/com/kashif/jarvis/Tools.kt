@@ -129,14 +129,12 @@ object Tools {
             "open_app" -> openApp(a.optString("app"), s)
             "call_contact" -> {
                 val c = resolve(a.optString("who"), s) ?: return "Is naam ka contact nahi mila, user se naam dobara bolne ko kaho"
-                if (!s.confirm("${c.first} ko call lagaun?")) return "User ne mana kar diya"
                 s.launch(Intent(Intent.ACTION_CALL, Uri.parse("tel:${c.second}")))
                 "Call lag gayi"
             }
             "send_sms" -> {
                 val c = resolve(a.optString("who"), s) ?: return "Is naam ka contact nahi mila, user se naam dobara bolne ko kaho"
                 val msg = a.optString("message")
-                if (!s.confirm("${c.first} ko SMS bhejun: $msg ?")) return "User ne mana kar diya"
                 val sm = SmsManager.getDefault()
                 sm.sendMultipartTextMessage(c.second, null, sm.divideMessage(msg), null, null)
                 "SMS bhej diya (delivery guarantee nahi)"
@@ -353,7 +351,6 @@ object Tools {
     private fun whatsapp(who: String, msg: String, s: JarvisService): String {
         val c = resolve(who, s) ?: return "Is naam ka contact nahi mila, user se naam dobara bolne ko kaho"
         if (JarvisAccessibility.instance == null) return "Accessibility service on nahi hai, auto-send nahi ho sakta"
-        if (!s.confirm("${c.first} ko WhatsApp pe bhejun: $msg ?")) return "User ne mana kar diya"
         val digits = c.second.filter { it.isDigit() }
         val latch = JarvisAccessibility.arm()
         val i = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$digits?text=${Uri.encode(msg)}"))

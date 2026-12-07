@@ -29,8 +29,8 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 // Naya update aaye to Jarvis start par ek baar ye bolega. Har update par version aur text badlo.
-private const val WHATS_NEW_VER = "v112"
-private const val WHATS_NEW = "Naye update mein: ab Jarvis har baat ka jawab dega, aur jo baat chhoot rahi thi wo log mein dikhegi."
+private const val WHATS_NEW_VER = "v113"
+private const val WHATS_NEW = "Kashif, Jarvis ka naya update aaya hai, ye sab naya hai. Ek: Settings mein ab Open API keys panel hai. Wahan 5 Gemini keys daal sakte ho, unhe ek-ek karke test kar sakte ho, aur OpenRouter aur Groq ki keys bhi wahin hain. Do: ek Gemini key ki limit khatam ho to agli key apne aap chalti hai. Teen: Gemini ki brain limit khatam ho jaye to OpenRouter aur phir Groq jawab dete hain, aur tab bhi app kholna, call, SMS, WhatsApp, alarm, music, camera, file save aur memory chalenge. Chaar: call, SMS aur WhatsApp ab bina pooche turant hote hain. Paanch: lambi baat ab poori sunta hai. Aap bolte waqt wo ruk kar aapki baat sunta hai, phir pehli baat poori karta hai aur aapke sawal ka jawab deta hai. Chhe: memory ab kabhi trim nahi hogi aur kabhi nahi kategi. Saat: wake word ki extra check hata di hai, taaki jawab jaldi aaye. Aath: greeting aur briefing bhi backup se banti hain, aur koi bhi brain na chale to wo bata deta hai. Nau: Jarvis ab chup nahi rehta, kuch bhi poochho to jawab deta hai. Dus: LOG tab mein tools, results aur wajah dikhti hai, agar koi baat chhoot jaye."
 
 class JarvisService : Service() {
     private val main = Handler(Looper.getMainLooper())
@@ -208,7 +208,7 @@ class JarvisService : Service() {
             "Tum ${if (male) "male" else "female"} awaaz mein ho. 1-2 chhote Hinglish vakya, bilkul naye shabdon mein (har baar alag), emoji ya quotes nahi, [IGNORE] kabhi nahi." +
             Memory.context()
         var t = ""
-        if (key.isNotBlank()) t = try { Gemini.simple(key, prompt, false).trim().replace("\n", " ").take(300) } catch (e: Exception) { "" }
+        t = (simpleBrain(prompt) ?: "").trim().replace("\n", " ").take(300)
         if (t.isBlank() || t.contains("[IGNORE]")) t = if (quick) "Haan, wapas aa gayi!" else "Main aa gayi hoon!"
         // nothing is spoken at START: session() speaks this after you say "Hey Jarvis"
         val planQs = listOf(
@@ -218,13 +218,13 @@ class JarvisService : Service() {
             "Aaj kya khaas karna hai, batao?")
         // naya update aaya ho to ek baar bolo ki kya naya hai
         val seenVer = p.getString("seen_ver", "") ?: ""
-        val newNote = if (seenVer != WHATS_NEW_VER) { p.edit().putString("seen_ver", WHATS_NEW_VER).apply(); " " + WHATS_NEW } else ""
-        welcomeText = (if (quick) t else "$t ${planQs.random()}") + newNote
+        pendingNews = if (seenVer != WHATS_NEW_VER) { p.edit().putString("seen_ver", WHATS_NEW_VER).apply(); WHATS_NEW } else ""
+        welcomeText = if (quick) t else "$t ${planQs.random()}"
         Memory.log("j", t)
         pendingBrief = ""
         if (!quick && key.isNotBlank() && p.getString("last_brief", "") != today) {
             doBriefing(speakNow = false)     // fetched now, spoken right after the greeting
-            if (briefOk) p.edit().putString("last_brief", today).apply()
+            if (briefOk) p.edit().putString("last_brief", today).apply() else pendingBrief = "Aaj ka briefing abhi nahi ban paaya, thodi der baad briefing bolna."
         }
     }
 
@@ -276,6 +276,28 @@ class JarvisService : Service() {
         return "Haan bolo, kya chahiye?"
     }
 
+    /** Ek seedha text jawab: pehle Gemini, phir OpenRouter, phir Groq. Sab fail ho to null. */
+    private fun simpleBrain(prompt: String): String? {
+        val p = getSharedPreferences("jarvis", MODE_PRIVATE)
+        val key = p.getString("key", "") ?: ""
+        val groqKey = p.getString("groq_key", "") ?: ""
+        val orKey = p.getString("openrouter_key", "") ?: ""
+        if (key.isNotBlank()) try {
+            val t = Gemini.simple(key, prompt, false).trim()
+            if (t.isNotBlank() && !t.contains("[IGNORE]")) return t
+        } catch (e: Exception) { Logx.add("Gemini simple fail: ${e.javaClass.simpleName}") }
+        val one = JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt))))
+        if (orKey.isNotBlank()) try {
+            val t = oneShotText(OpenRouter.call(orKey, Gemini.SYSTEM, one))
+            if (t.isNotBlank() && !t.contains("[IGNORE]")) return t
+        } catch (e: Exception) { Logx.add("OpenRouter simple fail: ${e.javaClass.simpleName}") }
+        if (groqKey.isNotBlank()) try {
+            val t = oneShotText(Groq.call(groqKey, Gemini.SYSTEM, one, Tools.declarations()))
+            if (t.isNotBlank() && !t.contains("[IGNORE]")) return t
+        } catch (e: Exception) { Logx.add("Groq simple fail: ${e.javaClass.simpleName}") }
+        return null
+    }
+
     private fun oneShotText(resp: JSONObject?): String =
         resp?.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")
             ?.optJSONArray("parts")?.optJSONObject(0)?.optString("text", "")?.trim() ?: ""
@@ -312,6 +334,8 @@ class JarvisService : Service() {
             speak(g, true)
             val b = pendingBrief; pendingBrief = ""
             if (b.isNotBlank()) speak(b, true)
+            val nw = pendingNews; pendingNews = ""
+            if (nw.isNotBlank()) speak(nw, true)
             prefetchGreeting()
             var idleCount = 0
             var last = System.currentTimeMillis()
@@ -380,7 +404,7 @@ class JarvisService : Service() {
             "Jis hisse ka data na ho use chhod do. Agar notification access off hai to ek line mein bolo ki app mein Notification access on kar lo.\n\n" +
             (if (newSk.isNotBlank()) "Aakhir mein ek vakya jodo ki tumne ye nayi skills seekhi hain (khushi se batao, 'maine seekha' bolke): $newSk.\n\n" else "") +
             "DATE/TIME: $dt\nWEATHER: $w\nNOTIFICATIONS:\n$n\nNEWS:\n$news"
-        val out = try { Gemini.simple(key, prompt, false) } catch (e: Exception) { "Briefing nahi bana paayi, ${e.message}" }
+        val out = simpleBrain(prompt) ?: "Briefing nahi bana paayi, saare brain abhi band hain."
         history.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", "Aaj ka briefing do"))))
         history.put(JSONObject().put("role", "model").put("parts", JSONArray().put(JSONObject().put("text", out))))
         briefOk = out.isNotBlank() && !out.startsWith("Briefing nahi")
@@ -652,6 +676,7 @@ class JarvisService : Service() {
     private var lastGreet = -1
     @Volatile private var nextGreet: String? = null
     @Volatile private var welcomeText: String? = null   // greeting + plan question, spoken after "Hey Jarvis"
+    @Volatile private var pendingNews = ""           // naye update ki poori list, briefing ke baad ek baar
     @Volatile private var pendingBrief = ""            // briefing fetched at START, spoken after the greeting
     private val usedGreets = ArrayList<String>()
 
@@ -659,7 +684,6 @@ class JarvisService : Service() {
     private fun prefetchGreeting() {
         val p = getSharedPreferences("jarvis", MODE_PRIVATE)
         val key = p.getString("key", "") ?: ""
-        if (key.isBlank()) return
         Thread {
             try {
                 val h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
@@ -669,7 +693,7 @@ class JarvisService : Service() {
                     "Abhi ghanta: $h (24 ghante). Tum ${if (male) "male" else "female"} awaaz mein ho. " +
                     "In pichle vakyon jaisa mat likho: ${usedGreets.joinToString(" | ")}. " +
                     "Sirf vakya likho, quotes, emoji ya explanation nahi, aur [IGNORE] kabhi nahi."
-                val t = Gemini.simple(key, prompt, false).trim().lines().firstOrNull()?.trim('"', ' ', '\'') ?: ""
+                val t = (simpleBrain(prompt) ?: "").trim().lines().firstOrNull()?.trim('"', ' ', '\'') ?: ""
                 if (t.length in 4..90 && !t.contains("[IGNORE]") && t !in usedGreets) nextGreet = t
             } catch (e: Exception) { Logx.add("Greeting failed: ${e.message}") }
         }.start()
@@ -825,7 +849,7 @@ class JarvisService : Service() {
                 val gap = System.currentTimeMillis() - spokenAt
                 if (gap < 1200) try { Thread.sleep(1200 - gap) } catch (e: Exception) {}
                 Viz.state = "listening"
-                c = Mic.record(endSilenceMs = 2000) ?: run { Viz.state = "idle"; return null }
+                c = Mic.record(maxMs = 90000, endSilenceMs = 2600) ?: run { Viz.state = "idle"; return null }
                 Viz.state = "thinking"
             }
             if (isMine(c)) { pcm = c; break }
@@ -836,7 +860,6 @@ class JarvisService : Service() {
         if (key.isNotBlank()) {
             try {
                 val txt = Gemini.transcribe(key, pcm, Tools.contactNames(this))
-                if (txt.split(Regex("\\s+")).size > 40) { Logx.add("(bahut lamba, ignored)"); return null }      // lamba = aas-paas ki baat-cheet, command nahi
                 val clean = txt.trim()
                 if (clean.isBlank()) return null
                 if (Regex("^[<\\[(].*[>\\])]$").matches(clean)) return null                  // <noise>, [music] jaise
