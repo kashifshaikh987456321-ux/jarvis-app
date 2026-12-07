@@ -29,8 +29,19 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 // Naya update aaye to Jarvis start par ek baar ye bolega. Har update par version aur text badlo.
-private const val WHATS_NEW_VER = "v113"
-private const val WHATS_NEW = "Kashif, Jarvis ka naya update aaya hai, ye sab naya hai. Ek: Settings mein ab Open API keys panel hai. Wahan 5 Gemini keys daal sakte ho, unhe ek-ek karke test kar sakte ho, aur OpenRouter aur Groq ki keys bhi wahin hain. Do: ek Gemini key ki limit khatam ho to agli key apne aap chalti hai. Teen: Gemini ki brain limit khatam ho jaye to OpenRouter aur phir Groq jawab dete hain, aur tab bhi app kholna, call, SMS, WhatsApp, alarm, music, camera, file save aur memory chalenge. Chaar: call, SMS aur WhatsApp ab bina pooche turant hote hain. Paanch: lambi baat ab poori sunta hai. Aap bolte waqt wo ruk kar aapki baat sunta hai, phir pehli baat poori karta hai aur aapke sawal ka jawab deta hai. Chhe: memory ab kabhi trim nahi hogi aur kabhi nahi kategi. Saat: wake word ki extra check hata di hai, taaki jawab jaldi aaye. Aath: greeting aur briefing bhi backup se banti hain, aur koi bhi brain na chale to wo bata deta hai. Nau: Jarvis ab chup nahi rehta, kuch bhi poochho to jawab deta hai. Dus: LOG tab mein tools, results aur wajah dikhti hai, agar koi baat chhoot jaye."
+private const val WHATS_NEW_VER = "v114"
+private const val WHATS_NEW = "Naye update mein: pichli baat ab zyada yaad rehti hai aur Jarvis khud poochhta hai. Gemini limit par jawab jaldi aata hai. Band hone ke baad nahi sunta ya bolta. Spotify par gaana bolo to Spotify mein us gaane ka search khulta hai aur Jarvis play dabane ki koshish karta hai. Aur bolo: Jarvis awaaz, to Jarvis wali awaaz lag jaati hai. Poori list ke liye poochho ki naya kya hai."
+
+// Pichli baat yaad dilane ka niyam: khud poochho, Kashif ko samjhana na pade
+private val RECALL_RULE = """YAADDASHT KA NIYAM: Kashif jab pichli baat, 'wo wali baat', 'jo maine kaha tha', 'kal', 'pehle' ka zikr kare, ya uski baat tumhe adhoori lage, to pehle upar wali baat-cheet (history) dekho, zaroorat ho to search_memory tool se dhundo. Phir khud poocho: 'kya aap ye baat kar rahe ho: <ek chhoti line mein wo baat>?' Andaza mat lagao. Jo na mile to seedha bolo ki yaad nahi aa raha. Kashif ko pichli baat khud yaad dilane ko mat kaho."""
+
+// Brain ko poora update log: Kashif naya kya poochhe to isi se poori list bataye
+private val CHANGELOG = """JARVIS KA UPDATE LOG (jab Kashif update ya naye features poochhe, to ye poori list ek-ek karke saaf Hinglish mein batao, chhota mat karo):
+v110: Settings mein "Open API keys panel" hai. Wahan 5 Gemini keys (Save aur Test, ek-ek karke check), OpenRouter aur Groq keys. Ek Gemini key ki limit khatam ho to agli key chalti hai. Backup brain: Gemini fail ho to OpenRouter, phir Groq.
+v111: Memory ab kabhi trim ya kategi nahi. Wake word ki extra double-check band, jawab jaldi. Delete-all Gemini keys button hata diya. Start par naye update ka message.
+v112: Backup brain par tools chalte hain: app kholna, call, SMS, WhatsApp, alarm, music, camera, file save, memory. Session mein [IGNORE] par bhi jawab milta hai, Jarvis chup nahi rehta. Typed chat ka Groq bug theek. Repeat guard 12 second ka. LOG mein wajah dikhti hai.
+v113: Call, SMS, WhatsApp bina pooche turant hote hain. Lambi baat poori sunta hai (90 second tak, 2.6 second chup rehne par jawab). Beech mein bolne par ruk kar sunta hai, pehli baat poori karta hai, phir aapke sawal ka jawab deta hai. Greeting aur briefing backup brain se bhi banti hain, fail ho to batata hai. Naye update ka message poori list ke saath, briefing ke baad ek baar.
+v114: Sab Gemini keys 429 de to 3 minute tak seedha backup par jata hai, isse jawab jaldi aata hai. Backup models update kiye (Groq ke purane llama models retire ho gaye the). Jarvis band (OFF ya STOP) hone ke baad ab nahi sunta aur nahi bolta. Spotify par gaana: search khulta hai aur play dabane ki koshish hoti hai. Pichli baat ab zyada yaad rehti hai, aur zaroorat ho to Jarvis khud poochta hai: kya aap ye baat kar rahe ho. Jarvis ki awaaz: 'Jarvis awaaz' bolo."""
 
 class JarvisService : Service() {
     private val main = Handler(Looper.getMainLooper())
@@ -100,7 +111,7 @@ class JarvisService : Service() {
             try { Speaker.load(org.vosk.android.StorageService.sync(this, "spk", "spk")) }
             catch (e: Throwable) { Logx.add("Speaker model not found (${e.javaClass.simpleName})") }
         }.start()
-        if (history.length() == 0) for ((r, t) in Memory.recentTurns(10))
+        if (history.length() == 0) for ((r, t) in Memory.recentTurns(20))
             history.put(JSONObject().put("role", r).put("parts", JSONArray().put(JSONObject().put("text", t))))
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel("jarvis", "Jarvis", NotificationManager.IMPORTANCE_LOW))
@@ -348,6 +359,7 @@ class JarvisService : Service() {
                 val said = listenOnce()      // conversation stays open until you say stop/bye or are silent for 90 s
                 if (said == null) { if (System.currentTimeMillis() - t0 < 600) try { Thread.sleep(600) } catch (e: Exception) {}; continue }
                 idleCount = 0; last = System.currentTimeMillis()
+                if (!running) break
                 Logx.add("You: $said")
                 if (isFullStop(said)) { shutdown(); return }
                 if (isShutdown(said)) { sleepMode(); return }
@@ -417,9 +429,17 @@ class JarvisService : Service() {
     private fun voiceCommand(said: String): Boolean {
         val s = said.lowercase()
         val tokens = s.split(Regex("[\\s,.]+"))
+        // "Jarvis awaaz" = Jarvis ki apni awaaz. Akela "Jarvis" trigger nahi hai, warna har baat par awaaz badal jati.
+        val jarvisAwaaz = Regex("(jarvis|जार्विस|जार्वीस|जारविस)[\\s,.]+((ki|ka|ke|wali|wala|vali|की|का|वाली)[\\s,.]+)?(awaaz|awaz|aawaz|aawaaz|voice|आवाज़|आवाज)").containsMatchIn(s)
         val byName = GeminiVoice.ALIASES.entries.firstOrNull { (_, al) ->
             tokens.any { tk -> al.any { a -> tk == a || (a.length >= 4 && tk.startsWith(a)) } }
         }?.key
+        if (jarvisAwaaz) {
+            getSharedPreferences("jarvis", MODE_PRIVATE).edit().putString("gender", "male").putString("gvoice_name", "Charon").apply(); Memory.syncSettings(this)
+            Logx.add("Voice changed: Jarvis")
+            speak("Theek hai, ab main Jarvis jaisi awaaz mein hoon.", true)
+            return true
+        }
         if (byName != null) {
             val male = GeminiVoice.MALE.contains(byName)
             val list = if (male) GeminiVoice.MALE else GeminiVoice.FEMALE
@@ -536,10 +556,10 @@ class JarvisService : Service() {
         val male = p.getString("gender", "female") == "male"
         val persona = if (male) "\n\nAbhi tumhari awaaz male hai: khud ko male maan kar bolo (karta hoon, raha hoon). Jazbaat dikhao: khushi, chinta, mazaak."
                       else "\n\nAbhi tumhari awaaz female hai: khud ko female maan kar bolo (karti hoon, rahi hoon). Jazbaat dikhao: khushi, chinta, mazaak."
-        val extra = persona + Memory.context() + "\n\nPhone ke contacts (naam jaise saved hain): " + Tools.contactNames(this)
+        val extra = persona + Memory.context() + "\n\nPhone ke contacts (naam jaise saved hain): " + Tools.contactNames(this) + "\n\n" + CHANGELOG + "\n\n" + RECALL_RULE
 
         // ── Gemini try (skip if key blank) ────────────────────────────────
-        var geminiDead = key.isBlank()
+        var geminiDead = key.isBlank() || Gemini.isDead()
         if (!geminiDead) {
             try {
                 repeat(5) {
@@ -592,9 +612,11 @@ class JarvisService : Service() {
             val exec: (String, JSONObject) -> String = { n, a -> Tools.run(n, a, this) }
             fun done(r: Oai.Res): String? {
                 val t = r.text ?: return if (r.ran) "Kaam kar diya, par jawab banane mein dikkat aayi." else null
-                val resp = JSONObject().put("candidates", JSONArray().put(JSONObject().put("content",
-                    JSONObject().put("role", "model").put("parts", JSONArray().put(JSONObject().put("text", t))))))
-                return useFallback(resp) ?: t
+                // history mein tool ke result bhi rakho, taaki agli baat mein pata ho ki kya hua
+                val saved = (if (r.notes.isNotBlank()) "(Tool chala: ${r.notes})\n" else "") + t
+                history.put(JSONObject().put("role", "model").put("parts", JSONArray().put(JSONObject().put("text", saved))))
+                if (t.contains("[IGNORE]")) { Logx.add("(not addressed to Jarvis, ignored)"); return "" }
+                return t.ifBlank { "Theek hai." }
             }
             if (orKey.isNotBlank()) {
                 try { val out = done(OpenRouter.withTools(orKey, sysFb, history, decls, exec)); if (out != null) return out }
@@ -618,7 +640,7 @@ class JarvisService : Service() {
 
     /** Purani history chhoti karo, par hamesha kisi saaf user message se shuru ho (function jodi na tute) */
     private fun trimHistory() {
-        while (history.length() > 24) history.remove(0)
+        while (history.length() > 30) history.remove(0)
         while (history.length() > 0 && !isPlainUser(history.getJSONObject(0))) history.remove(0)
     }
 
@@ -646,7 +668,7 @@ class JarvisService : Service() {
     @Volatile private var resumeSentences: List<String> = emptyList()
 
     fun speak(text: String, premium: Boolean = false) {
-        if (text.isBlank()) return
+        if (text.isBlank() || !running) return
         Logx.add("Jarvis: $text")
         noteSpoken(text)
         GeminiVoice.clearResume(); resumeSentences = emptyList()
@@ -748,7 +770,7 @@ class JarvisService : Service() {
         if (useG && GeminiVoice.say(this, prefs.getString("key", "") ?: "", text)) return
         // Gemini TTS fail → Edge TTS try karo
         if (useG && !interrupted) {
-            val edgeDone = EdgeTts.say(this, text, prefs.getString("gender", "female") ?: "female")
+            val edgeDone = EdgeTts.say(this, text, if (prefs.getString("gvoice_name", "") == "Charon") "jarvis" else (prefs.getString("gender", "female") ?: "female"))
             if (edgeDone) return
         }
         if (!interrupted) localSentences(splitSentences(text))
@@ -847,9 +869,9 @@ class JarvisService : Service() {
             if (c == null) {
                 // Jarvis ki apni awaaz/gunj khatam hone do, phir sunna shuru
                 val gap = System.currentTimeMillis() - spokenAt
-                if (gap < 1200) try { Thread.sleep(1200 - gap) } catch (e: Exception) {}
+                if (gap < 900) try { Thread.sleep(900 - gap) } catch (e: Exception) {}
                 Viz.state = "listening"
-                c = Mic.record(maxMs = 90000, endSilenceMs = 2600) ?: run { Viz.state = "idle"; return null }
+                c = Mic.record(maxMs = 90000, endSilenceMs = 2600, alive = { running }) ?: run { Viz.state = "idle"; return null }
                 Viz.state = "thinking"
             }
             if (isMine(c)) { pcm = c; break }
@@ -857,7 +879,7 @@ class JarvisService : Service() {
         }
         if (pcm == null) return null
         val key = getSharedPreferences("jarvis", MODE_PRIVATE).getString("key", "") ?: ""
-        if (key.isNotBlank()) {
+        if (key.isNotBlank() && !Gemini.isDead()) {
             try {
                 val txt = Gemini.transcribe(key, pcm, Tools.contactNames(this))
                 val clean = txt.trim()

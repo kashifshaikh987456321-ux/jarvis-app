@@ -14,7 +14,7 @@ object Mic {
     private const val CHUNK = 1600   // 100 ms
 
     /** PCM16 mono 16kHz, ya null agar kuch bola hi nahi gaya. road=true: shor wali jagah, zyada sakht. */
-    fun record(maxMs: Int = 20000, waitMs: Int = 7000, endSilenceMs: Int = 2000, road: Boolean = true): ByteArray? {
+    fun record(maxMs: Int = 20000, waitMs: Int = 7000, endSilenceMs: Int = 2000, road: Boolean = true, alive: () -> Boolean = { true }): ByteArray? {
         val minBuf = AudioRecord.getMinBufferSize(SR, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val rec = try {
             AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, SR, AudioFormat.CHANNEL_IN_MONO,
@@ -41,6 +41,7 @@ object Mic {
             while (true) {
                 val got = rec.read(buf, 0, CHUNK)
                 if (got <= 0) break
+                if (!alive()) break
                 var sum = 0.0
                 for (i in 0 until got) sum += buf[i].toDouble() * buf[i]
                 val rms = sqrt(sum / got)

@@ -36,10 +36,10 @@ object EdgeTts {
         if (text.isBlank() || text.length > 2000) return false
         cancel = false
         return try {
-            val voice = if (gender == "male") "hi-IN-MadhurNeural" else "hi-IN-SwaraNeural"
+            val voice = when (gender) { "jarvis" -> "en-GB-RyanNeural"; "male" -> "hi-IN-MadhurNeural"; else -> "hi-IN-SwaraNeural" }
             val mp3 = fetch(text, voice) ?: run {
                 // fallback en-IN
-                val v2 = if (gender == "male") "en-IN-PrabhatNeural" else "en-IN-NeerjaNeural"
+                val v2 = when (gender) { "jarvis" -> "en-GB-RyanNeural"; "male" -> "en-IN-PrabhatNeural"; else -> "en-IN-NeerjaNeural" }
                 fetch(text, v2)
             } ?: return false
             Logx.add("Edge TTS: playing ${mp3.size} bytes")

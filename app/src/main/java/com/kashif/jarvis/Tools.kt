@@ -308,11 +308,9 @@ object Tools {
         val a = app.lowercase(); val q = Uri.encode(query)
         try {
             if (a.contains("spot")) {
-                val i = Intent("android.media.action.MEDIA_PLAY_FROM_SEARCH").setPackage("com.spotify.music")
-                    .putExtra("android.intent.extra.focus", "vnd.android.cursor.item/audio").putExtra("query", query).putExtra("android.intent.extra.title", query)
                 JarvisAccessibility.armPlay("com.spotify.music")
-                s.launch(i)
-                return "Spotify par '$query' chalane ki koshish ki. Agar na bajey to user ko batao ki Spotify mein login/Premium check kare"
+                s.launch(Intent(Intent.ACTION_VIEW, Uri.parse("spotify:search:$q")).setPackage("com.spotify.music"))
+                return "Spotify par '$query' ka search khol diya aur play dabane ki koshish ki. Agar na bajey to user ko batao ki Accessibility on hai ya nahi, aur Spotify mein login check kare"
             }
             val pkg = if (a.contains("music")) "com.google.android.apps.youtube.music" else "com.google.android.youtube"
             val url = if (a.contains("music")) "https://music.youtube.com/search?q=$q" else "https://www.youtube.com/results?search_query=$q"

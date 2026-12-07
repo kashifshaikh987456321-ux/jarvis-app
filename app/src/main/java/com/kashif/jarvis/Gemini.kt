@@ -71,7 +71,7 @@ object Compat {
 // Backup brain 1: OpenRouter (free models). Model IDs OpenRouter ke free list se; HTTP 404 aaye to ID badalni hogi.
 object OpenRouter {
     private const val BASE = "https://openrouter.ai/api/v1/chat/completions"
-    private val MODELS = listOf("meta-llama/llama-3.3-70b-instruct:free", "openai/gpt-oss-120b:free")
+    private val MODELS = listOf("openrouter/free")
 
     fun call(key: String, system: String, history: JSONArray): JSONObject? =
         Compat.call(BASE, key, MODELS, "OpenRouter", system, history)
@@ -83,7 +83,7 @@ object OpenRouter {
 // Backup brain 2: Groq
 object Groq {
     private const val BASE = "https://api.groq.com/openai/v1/chat/completions"
-    private val MODELS = listOf("llama-3.3-70b-versatile", "llama-3.1-8b-instant")
+    private val MODELS = listOf("qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b")
 
     fun call(key: String, system: String, history: JSONArray, tools: JSONArray): JSONObject? =
         Compat.call(BASE, key, MODELS, "Groq", system, history)
@@ -161,8 +161,13 @@ EMERGENCY: sirf tab sos tool use karo jab Kashif saaf 'SOS' ya 'help' bole. Khud
         throw RuntimeException(last)
     }
 
+    /** Sab keys 429 de chuki hon to 3 minute tak seedha backup par jao (har message par 10 request nahi). */
+    @Volatile var deadUntil = 0L
+    fun isDead(): Boolean = System.currentTimeMillis() < deadUntil
+
     /** Sab saved keys try karo: limit (429/503) aaye to agli key par jao. */
     private fun post(key: String, body: JSONObject): JSONObject {
+        if (isDead()) throw RuntimeException("HTTP 429 (sab keys ki limit, abhi skip)")
         var last = ""
         for (k in Keys.order(key, "brain")) {
             try {
@@ -177,6 +182,7 @@ EMERGENCY: sirf tab sos tool use karo jab Kashif saaf 'SOS' ya 'help' bole. Khud
                 throw e
             }
         }
+        if (last.contains("429")) deadUntil = System.currentTimeMillis() + 180_000L
         throw RuntimeException(if (last.isBlank()) "HTTP 429 (sab keys ki limit)" else last)
     }
 
@@ -295,7 +301,7 @@ object Logx {
 
 // ── Backup brain ke tools: OpenRouter/Groq OpenAI format mein tools chalate hain ──
 object Oai {
-    class Res(val text: String?, val ran: Boolean)
+    class Res(val text: String?, val ran: Boolean, val notes: String = "")
 
     /** Gemini wale tool declarations ko OpenAI format mein badalta hai (type OBJECT -> object). */
     fun tools(decls: JSONArray): JSONArray {
@@ -332,6 +338,7 @@ object Oai {
         val start = Compat.msgsFrom(system, history)
         val tl = tools(decls)
         var ran = false
+        val notes = StringBuilder()
         for (model in models) {
             val conv = JSONArray(start.toString())
             var answer: String? = null
@@ -360,12 +367,13 @@ object Oai {
                         Logx.add("Tool: $name $args")
                         val r = exec(name, args)
                         Logx.add("Result: ${r.take(160)}")
+                        notes.append("[$name -> ${r.take(200)}] ")
                         conv.put(JSONObject().put("role", "tool").put("tool_call_id", tc.optString("id")).put("content", r))
                     }
                 }
             } catch (e: Exception) { Logx.add("$tag error: ${e.javaClass.simpleName}") }
-            if (answer != null) { Logx.add("$tag fallback (tools): $model"); return Res(answer.ifBlank { "Theek hai." }, ran) }
-            if (ran) return Res(null, true)
+            if (answer != null) { Logx.add("$tag fallback (tools): $model"); return Res(answer.ifBlank { "Theek hai." }, ran, notes.toString()) }
+            if (ran) return Res(null, true, notes.toString())
         }
         return Res(null, false)
     }

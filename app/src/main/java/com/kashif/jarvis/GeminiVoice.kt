@@ -61,7 +61,6 @@ object GeminiVoice {
         "Gacrux" to listOf("gacrux", "gacrus", "gakrux", "गक्रक्स", "गैक्रक्स", "गेक्रक्स", "गाक्रक्स", "गैक्रस",
                            "nora", "norah", "noora"),
         "Puck" to listOf("puck", "puk", "पक", "पुक", "पक्क"),
-        "Charon" to listOf("charon", "karon", "charan", "चारोन", "कैरोन", "करोन", "चरोन"),
         "Fenrir" to listOf("fenrir", "fenrer", "फेनरिर", "फेन्रिर", "फेनरीर", "फेनरिल", "फ़ेनरिर"),
         "Orus" to listOf("orus", "orous", "ओरस", "ओरुस", "ऑरस", "ओरेस"),
         "Algieba" to listOf("algieba", "algiba", "अल्जीबा", "अल्गीबा", "अलजीबा",
@@ -76,7 +75,8 @@ object GeminiVoice {
         "Zubenelgenubi" to listOf("zubenelgenubi", "ज़ुबेनेल्गेनुबी", "जुबेनेलगेनुबी", "जुबेनेल")
     )
 
-    private fun style(gender: String): String {
+    private fun style(gender: String, voice: String = ""): String {
+        if (voice == "Charon") return "Speak like Jarvis, the calm, precise, polite AI butler: measured pace, confident, slightly dry wit, a light British tone, in natural Hinglish. Say: "
         val who = if (gender == "male") "man" else "woman"
         return "Speak like a warm, expressive young Indian $who talking to a close friend, in natural Hinglish. " +
             "Use lively pitch changes, small pauses and soft laughs. Sound genuinely happy for good news, excited for exciting news and gently concerned when something is wrong. Say: "
@@ -138,7 +138,7 @@ object GeminiVoice {
 
     private fun fetch(key: String, text: String, voice: String, gender: String): ByteArray? {
         val body = JSONObject()
-            .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", style(gender) + text)))))
+            .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", style(gender, voice) + text)))))
             .put("generationConfig", JSONObject()
                 .put("responseModalities", JSONArray().put("AUDIO"))
                 .put("speechConfig", JSONObject().put("voiceConfig", JSONObject()
