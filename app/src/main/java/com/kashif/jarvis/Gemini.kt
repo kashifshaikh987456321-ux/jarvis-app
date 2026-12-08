@@ -55,7 +55,7 @@ object Compat {
                 if (code in 200..299) {
                     Logx.add("$tag fallback: $model")
                     val content = JSONObject(text).optJSONArray("choices")?.optJSONObject(0)
-                        ?.optJSONObject("message")?.optString("content") ?: return null
+                        ?.optJSONObject("message")?.let { safeStr(it, "content") } ?: return null
                     return JSONObject().put("candidates", JSONArray().put(
                         JSONObject().put("content", JSONObject()
                             .put("role", "model")
@@ -356,8 +356,8 @@ object Oai {
                     if (code !in 200..299) { Logx.add("$tag $model HTTP $code"); break }
                     val msg = JSONObject(text).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message") ?: break
                     val calls = msg.optJSONArray("tool_calls")
-                    if (calls == null || calls.length() == 0) { answer = msg.optString("content", "").trim(); break }
-                    conv.put(JSONObject().put("role", "assistant").put("content", msg.optString("content", "")).put("tool_calls", calls))
+                    if (calls == null || calls.length() == 0) { answer = safeStr(msg, "content").trim(); break }
+                    conv.put(JSONObject().put("role", "assistant").put("content", safeStr(msg, "content")).put("tool_calls", calls))
                     for (j in 0 until calls.length()) {
                         val tc = calls.getJSONObject(j)
                         val fn = tc.getJSONObject("function")
@@ -372,9 +372,12 @@ object Oai {
                     }
                 }
             } catch (e: Exception) { Logx.add("$tag error: ${e.javaClass.simpleName}") }
-            if (answer != null) { Logx.add("$tag fallback (tools): $model"); return Res(answer.ifBlank { "Theek hai." }, ran, notes.toString()) }
+            if (answer != null) { Logx.add("$tag fallback (tools): $model"); return Res(answer, ran, notes.toString()) }
             if (ran) return Res(null, true, notes.toString())
         }
         return Res(null, false)
     }
 }
+
+/** JSON null ko "null" string banne se roko (Android optString null ko "null" bana deta hai). */
+private fun safeStr(o: JSONObject, k: String): String = if (o.isNull(k)) "" else o.optString(k, "")
