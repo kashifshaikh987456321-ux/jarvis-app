@@ -803,11 +803,12 @@ class JarvisService : Service() {
         if (!interrupted) localSentences(splitSentences(text))
     }
 
-    /** Phone ki awaaz: pehle Hindi awaaz (offline) jo phone par ho, nahi to Charon ke liye English (UK), baaki ke liye default. */
+    /** Phone ki awaaz. Jarvis (Charon) ke liye English (UK) awaaz, pitch neeche (taaki female na lage). Sona ke liye pehle Hindi awaaz (offline). */
     private fun brVoice() {
         try {
             val want = getSharedPreferences("jarvis", MODE_PRIVATE).getString("gvoice_name", "") == "Charon"
-            val hi = tts?.voices?.firstOrNull { it.locale.language == "hi" && !it.isNetworkConnectionRequired }
+            tts?.setPitch(if (want) 0.85f else 1.05f)
+            val hi = if (want) null else tts?.voices?.firstOrNull { it.locale.language == "hi" && !it.isNetworkConnectionRequired }
             val en = if (want) tts?.voices?.firstOrNull { it.locale.language == "en" && it.locale.country == "GB" && !it.isNetworkConnectionRequired } else null
             val v = hi ?: en ?: tts?.defaultVoice
             if (v != null) tts?.voice = v
