@@ -38,13 +38,13 @@ object GeminiVoice {
     fun stop() { cancel = true; try { track?.stop() } catch (e: Exception) {} }
 
     private const val MODEL = "gemini-2.5-flash-preview-tts"
-    val FEMALE = listOf("Leda", "Zephyr", "Gacrux")
-    val MALE = listOf("Algieba", "Sadachbia")
+    val FEMALE = listOf("Leda")
+    val MALE = listOf("Charon")
 
     // Friendly nicknames → actual Gemini voice name
-    // Aria=Leda, Nova=Zephyr, Nora=Gacrux, Alex=Algieba, Sam=Sadachbia
+    // Sona=Leda, Nova=Zephyr, Nora=Gacrux, Alex=Algieba, Sam=Sadachbia
     val NICKNAMES: Map<String, String> = mapOf(
-        "aria" to "Leda", "ariya" to "Leda", "aaria" to "Leda",
+        "sona" to "Leda", "sonaa" to "Leda", "सोना" to "Leda",
         "nova" to "Zephyr", "nowa" to "Zephyr", "noha" to "Zephyr",
         "nora" to "Gacrux", "norah" to "Gacrux", "noora" to "Gacrux",
         "alex" to "Algieba", "alexa" to "Algieba", "alix" to "Algieba",

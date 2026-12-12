@@ -47,6 +47,7 @@ object Tools {
         .put(fn("remember", "Kashif ke baare mein koi pakki, kaam ki baat hamesha ke liye yaad rakho (naam, pasand, rishte, routine, plan). Jab wo kuch aisa bataye ya bole 'yaad rakhna' to bulao.", mapOf("fact" to "Ek chhota saaf vakya, jaise 'Kashif ko chai pasand hai'"), listOf("fact")))
         .put(fn("forget", "Koi yaad ki hui baat bhula do (jab user bhulane ko kahe).", mapOf("topic" to "Us baat ka keyword"), listOf("topic")))
         .put(fn("search_memory", "Puri purani baat-cheet mein dhundo (kuch minute pehle, kal, mahine ya saal pehle bhi). Keyword do (kai shabd bhi chalenge); date (YYYY-MM-DD) optional hai, date do to sirf us din ki baatein. Nahi mila to alag shabdon se dobara dhundo.", mapOf("date" to "YYYY-MM-DD (optional)", "query" to "keyword (optional)"), emptyList()))
+        .put(fn("search_facts", "Pakki baatein (facts) puri list mein dhundo, jin mein purani baatein bhi hain jo ab prompt mein nahi dikhti. Keyword do (naam, pasand, rishta, kaam). Nahi mila to alag shabd do.", mapOf("query" to "keyword"), listOf("query")))
         .put(fn("learn_skill", "Nayi skill seekho: ek naam dekar bar-bar aane wala kaam shortcut bana lo, jo maujooda tools se hota hai. Jab user kahe 'ye seekh lo' ya 'jab main X bolu to Y karna'.", mapOf("name" to "Skill ka chhota naam", "when" to "Kab/kaun se shabdon par use ho", "how" to "Kya kya karna hai, tools ke naam ke saath, Hinglish mein"), listOf("name", "when", "how")))
         .put(fn("look_camera", "Phone ke camera se photo lekar dekho ki kya dikh raha hai (user ko ya saamne ki cheez).", mapOf("which" to "front (user ki taraf) ya back (peeche ka camera)", "question" to "User ka sawal photo ke baare mein (optional)"), emptyList()))
         .put(fn("media_control", "Chal rahe music/video ko control karo (kisi bhi app mein): play, pause, next, previous.", mapOf("action" to "play, pause, next ya previous"), listOf("action")))
@@ -74,6 +75,7 @@ object Tools {
             "remember" -> Memory.addFact(a.optString("fact"))
             "forget" -> Memory.forgetFact(a.optString("topic"))
             "search_memory" -> Memory.search(a.optString("date"), a.optString("query"))
+            "search_facts" -> Memory.searchFacts(a.optString("query"))
             "learn_skill" -> Memory.addSkill(a.optString("name"), a.optString("when"), a.optString("how"), false).also { Memory.takeUntoldDiary() }
             "forget_skill" -> Memory.deleteSkill(a.optString("name"))
             "flashlight" -> flashlight(a.optString("action").lowercase().let { it.contains("on") || it.contains("chalu") }, s)

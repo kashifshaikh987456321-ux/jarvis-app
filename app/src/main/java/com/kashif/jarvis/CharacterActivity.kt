@@ -10,7 +10,7 @@ class CharacterActivity : Page() {
         check("My Gemini billing is Tier 1 (more voice replies per day)", "tier1", false)
         title("Choose a voice")
         val all = GeminiVoice.FEMALE + GeminiVoice.MALE
-        val names = GeminiVoice.FEMALE.mapIndexed { i, n -> "Female ${i + 1} - $n" } + GeminiVoice.MALE.mapIndexed { i, n -> "Male ${i + 1} - $n" }
+        val names = GeminiVoice.FEMALE.mapIndexed { i, n -> "Female - ${if (n == "Leda") "Sona" else n}" } + GeminiVoice.MALE.mapIndexed { i, n -> "Male - ${if (n == "Charon") "Jarvis" else n}" }
         val sp = Spinner(this)
         sp.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, names)
         val cur = all.indexOf(prefs.getString("gvoice_name", "Leda"))

@@ -192,6 +192,21 @@ object Memory {
         (0 until a.length()).map { a.getJSONObject(it).optString("text") }.filter { seen.add(it.lowercase().replace(Regex("[^\\p{L}\\p{N}]"), "")) }
     }
 
+    /** Saari facts mein keyword se dhoondho (prompt ki latest 300 wali limit ke bahar ki purani baatein bhi). */
+    fun searchFacts(query: String): String {
+        val words = query.trim().lowercase().split(Regex("[\\s,.?!]+")).filter { it.length >= 2 && it !in STOP }
+        if (words.isEmpty()) return "Koi keyword do, jaise 'chai' ya 'ghar'."
+        val groups = groupsOf(words)
+        val hits = facts().mapIndexedNotNull { idx, f ->
+            val x = f.lowercase()
+            val score = hitScore(x, groups)
+            if (score == 0) null else Triple(score, idx, f)
+        }
+        if (hits.isEmpty()) return "Is baat ka kuch yaad nahi mila."
+        return hits.sortedWith(compareByDescending<Triple<Int, Int, String>> { it.first }.thenByDescending { it.second })
+            .take(60).joinToString("\n") { "- ${it.third}" }
+    }
+
     // ---------- conversation log ----------
     fun log(role: String, text: String) {
         if (text.isBlank()) return
@@ -212,13 +227,46 @@ object Memory {
     private val STOP = setOf("kya", "hai", "hain", "ka", "ki", "ke", "ko", "se", "mein", "me", "ne", "ye", "yeh", "wo", "woh", "aur", "ya", "tha", "the", "thi", "mera", "meri", "mere", "aap", "tum", "kab", "kaise", "kuch", "koi", "ho", "maine", "mujhe", "tune", "ek", "to", "bhi")
 
     /** Puri history mein dhundo: keyword (kai shabd ho sakte hain, jitne zyada match utne upar) aur/ya date. Date na ho to poori history. */
+    /** Ek hi cheez ke alag-alag shabd (Hinglish, English, Devanagari). Search mein ek shabd aaye to saathi shabd bhi dhoondhe jaate hain. */
+    private val SYNONYMS: List<Set<String>> = listOf(
+        setOf("chai", "chay", "tea", "चाय"),
+        setOf("ghar", "home", "makaan", "makan", "house", "घर"),
+        setOf("paisa", "paise", "rupaye", "rupay", "rupee", "rupees", "money", "पैसा", "पैसे", "रुपये"),
+        setOf("dost", "yaar", "friend", "दोस्त", "यार"),
+        setOf("kaam", "work", "job", "naukri", "office", "काम", "नौकरी"),
+        setOf("gaana", "gaane", "gana", "song", "music", "गाना", "गाने"),
+        setOf("khana", "khaana", "food", "dinner", "lunch", "खाना"),
+        setOf("paani", "paanee", "pani", "water", "पानी"),
+        setOf("beta", "bete", "son", "बेटा", "बेटे"),
+        setOf("beti", "daughter", "बेटी"),
+        setOf("maa", "mummy", "mother", "amma", "माँ", "मम्मी"),
+        setOf("papa", "dad", "father", "abba", "पापा", "पिताजी"),
+        setOf("shaadi", "shadi", "marriage", "wedding", "शादी"),
+        setOf("doctor", "dakter", "daktar", "डॉक्टर"),
+        setOf("dawai", "dawa", "dawaai", "medicine", "medicines", "दवाई", "दवा"),
+        setOf("gaadi", "gadi", "car", "गाड़ी"),
+        setOf("phone", "mobile", "fone", "फोन", "मोबाइल"),
+        setOf("kal", "tomorrow", "yesterday", "कल"),
+        setOf("raat", "night", "रात"),
+        setOf("subah", "morning", "सुबह")
+    )
+
+    /** Har query shabd ka group: uske saathi shabd, ya sirf wahi shabd. */
+    private fun groupsOf(words: List<String>): List<List<String>> =
+        words.map { w -> SYNONYMS.firstOrNull { w in it }?.toList() ?: listOf(w) }
+
+    /** Kitne query-groups is line mein mile (har group ek hi baar ginta hai). */
+    private fun hitScore(x: String, groups: List<List<String>>): Int =
+        groups.count { g -> g.any { w -> x.contains(w) || x.contains(w.take(maxOf(3, w.length * 2 / 3))) } }
+
     fun search(date: String, query: String): String {
         val d = date.trim()
         val words = query.trim().lowercase().split(Regex("[\\s,.?!]+")).filter { it.length >= 2 && it !in STOP }
+        val groups = groupsOf(words)
         val rows = allLines().mapIndexedNotNull { idx, o ->
             if (d.isNotBlank() && !o.optString("t").startsWith(d)) return@mapIndexedNotNull null
             val x = o.optString("x").lowercase()
-            val score = if (words.isEmpty()) 1 else words.count { w -> x.contains(w) || x.contains(w.take(maxOf(3, w.length * 2 / 3))) }
+            val score = if (words.isEmpty()) 1 else hitScore(x, groups)
             if (score == 0) null else Triple(score, idx, o)
         }
         if (rows.isEmpty()) return "Is date/topic par kuch yaad nahi mila."
@@ -337,10 +385,12 @@ object Memory {
 
     // ---------- context for Gemini ----------
     fun context(): String {
-        val fx = facts().takeLast(300)
+        val all = facts()
+        val fx = all.takeLast(300)
+        val more = if (all.size > fx.size) "\n(Ye sirf latest ${fx.size} baatein hain. Purani baat ke liye search_facts tool se dhoondho.)" else ""
         return "\n\nAaj ki tareekh: ${today()} (kal = ${SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(System.currentTimeMillis() - 86400000))}).\n" +
             "TUMHARI PERMANENT MEMORY (Kashif ke baare mein jo pata hai):\n" +
-            (if (fx.isEmpty()) "(abhi kuch nahi)" else fx.joinToString("\n") { "- $it" }) +
+            (if (fx.isEmpty()) "(abhi kuch nahi)" else fx.joinToString("\n") { "- $it" }) + more +
             "\n\nSEEKHI HUI SKILLS (request in se match kare to inka tareeka follow karo, tools use karke):\n" + skillsForPrompt()
     }
 
