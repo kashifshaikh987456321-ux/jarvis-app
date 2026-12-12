@@ -46,7 +46,7 @@ object Tools {
         .put(fn("get_datetime", "Abhi ki tareekh aur samay batao.", emptyMap(), emptyList()))
         .put(fn("remember", "Kashif ke baare mein koi pakki, kaam ki baat hamesha ke liye yaad rakho (naam, pasand, rishte, routine, plan). Jab wo kuch aisa bataye ya bole 'yaad rakhna' to bulao.", mapOf("fact" to "Ek chhota saaf vakya, jaise 'Kashif ko chai pasand hai'"), listOf("fact")))
         .put(fn("forget", "Koi yaad ki hui baat bhula do (jab user bhulane ko kahe).", mapOf("topic" to "Us baat ka keyword"), listOf("topic")))
-        .put(fn("search_memory", "Pichli baat-cheet mein dhundo: user ne kal/pehle kya poocha ya bola tha. Date YYYY-MM-DD mein do (aaj ki tareekh system mein hai), ya keyword do, ya dono.", mapOf("date" to "YYYY-MM-DD (optional)", "query" to "keyword (optional)"), emptyList()))
+        .put(fn("search_memory", "Puri purani baat-cheet mein dhundo (kuch minute pehle, kal, mahine ya saal pehle bhi). Keyword do (kai shabd bhi chalenge); date (YYYY-MM-DD) optional hai, date do to sirf us din ki baatein. Nahi mila to alag shabdon se dobara dhundo.", mapOf("date" to "YYYY-MM-DD (optional)", "query" to "keyword (optional)"), emptyList()))
         .put(fn("learn_skill", "Nayi skill seekho: ek naam dekar bar-bar aane wala kaam shortcut bana lo, jo maujooda tools se hota hai. Jab user kahe 'ye seekh lo' ya 'jab main X bolu to Y karna'.", mapOf("name" to "Skill ka chhota naam", "when" to "Kab/kaun se shabdon par use ho", "how" to "Kya kya karna hai, tools ke naam ke saath, Hinglish mein"), listOf("name", "when", "how")))
         .put(fn("look_camera", "Phone ke camera se photo lekar dekho ki kya dikh raha hai (user ko ya saamne ki cheez).", mapOf("which" to "front (user ki taraf) ya back (peeche ka camera)", "question" to "User ka sawal photo ke baare mein (optional)"), emptyList()))
         .put(fn("media_control", "Chal rahe music/video ko control karo (kisi bhi app mein): play, pause, next, previous.", mapOf("action" to "play, pause, next ya previous"), listOf("action")))
@@ -322,14 +322,25 @@ object Tools {
         }
     }
 
+    /** Pehle se file ho to naam badal do (_2, _3...), purani file kabhi overwrite nahi hoti */
+    private fun uniqueName(dir: java.io.File, clean: String): String {
+        if (!java.io.File(dir, clean).exists()) return clean
+        val base = clean.substringBeforeLast('.', clean)
+        val ext = if (clean.contains('.')) "." + clean.substringAfterLast('.') else ""
+        var i = 2
+        while (java.io.File(dir, "${base}_$i$ext").exists()) i++
+        return "${base}_$i$ext"
+    }
+
     private fun saveFile(name: String, content: String, s: JarvisService): String {
         val clean = name.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "jarvis_note.txt" }
         var dir = java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOCUMENTS), "Jarvis")
-        try { dir.mkdirs(); java.io.File(dir, clean).writeText(content) ; return "File save ho gayi: Documents/Jarvis/$clean" }
+        try { dir.mkdirs(); val fn = uniqueName(dir, clean); java.io.File(dir, fn).writeText(content); return "File save ho gayi: Documents/Jarvis/$fn" }
         catch (e: Exception) {
             dir = java.io.File(s.getExternalFilesDir(null), "Jarvis"); dir.mkdirs()
-            java.io.File(dir, clean).writeText(content)
-            return "Documents mein permission nahi thi, app ke folder mein save ki: Android/data/com.kashif.jarvis/files/Jarvis/$clean"
+            val fn = uniqueName(dir, clean)
+            java.io.File(dir, fn).writeText(content)
+            return "Documents mein permission nahi thi, app ke folder mein save ki: Android/data/com.kashif.jarvis/files/Jarvis/$fn"
         }
     }
 

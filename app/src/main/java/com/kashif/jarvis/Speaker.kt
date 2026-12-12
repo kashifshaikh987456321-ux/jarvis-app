@@ -36,7 +36,10 @@ object Speaker {
         return 1.0 - d / (sqrt(na) * sqrt(nb) + 1e-9)
     }
 
-    fun save(p: SharedPreferences, v: DoubleArray) { p.edit().putString("voiceprint", v.joinToString(",")).apply() }
+    fun save(p: SharedPreferences, v: DoubleArray) {
+        val s = v.joinToString(",")
+        p.edit().putString("voiceprint", s).putString("voiceprint_anchor", s).apply()
+    }
 
     fun saved(p: SharedPreferences): DoubleArray? =
         p.getString("voiceprint", null)?.split(",")?.mapNotNull { it.toDoubleOrNull() }?.toDoubleArray()?.takeIf { it.size > 10 }
@@ -64,5 +67,37 @@ object Speaker {
     fun threshold(p: SharedPreferences): Double {
         val base = when (p.getInt("spk_strict", 1)) { 0 -> 0.70; 2 -> 0.45; else -> 0.58 }
         return base + 0.05   // shor mein voiceprint bigadta hai, thoda narm
+    }
+
+    /** Do vector ki doori (0 = bilkul same). isMine ke liye public. */
+    fun dist(a: DoubleArray, b: DoubleArray): Double = cos(a, b)
+
+    private fun unit(v: DoubleArray): DoubleArray {
+        var n = 0.0
+        for (x in v) n += x * x
+        n = sqrt(n) + 1e-9
+        return DoubleArray(v.size) { v[it] / n }
+    }
+
+    private fun anchorOf(p: SharedPreferences): DoubleArray? =
+        p.getString("voiceprint_anchor", null)?.split(",")?.mapNotNull { it.toDoubleOrNull() }?.toDoubleArray()?.takeIf { it.size > 10 }
+
+    /**
+     * Saaf match par voiceprint ko bahut dheere (5%) aage khiskaata hai. Shart:
+     * doori threshold ke 60% se kam, awaaz lambi (2.5 sec+), aur voiceprint original (anchor) se threshold ke 80% ke andar.
+     * Return true agar update hua.
+     */
+    fun adapt(p: SharedPreferences, v: DoubleArray, d: Double, th: Double, longEnough: Boolean): Boolean {
+        if (!longEnough || d >= th * 0.6) return false
+        val me = saved(p) ?: return false
+        if (me.size != v.size) return false
+        val anchor = anchorOf(p) ?: me
+        if (anchor.size != me.size) return false
+        val nm = unit(me)
+        val nv = unit(v)
+        val blended = DoubleArray(nm.size) { 0.95 * nm[it] + 0.05 * nv[it] }
+        if (dist(unit(anchor), unit(blended)) > th * 0.8) return false
+        p.edit().putString("voiceprint", blended.joinToString(",")).putString("voiceprint_anchor", anchor.joinToString(",")).apply()
+        return true
     }
 }

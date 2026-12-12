@@ -105,6 +105,6 @@ abstract class Page : Activity() {
         text = t
         isChecked = prefs.getBoolean(key, def)
         if (compact) textSize = 11f
-        setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean(key, v).apply() }
+        setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean(key, v).apply(); Memory.syncSettings(this@Page) }
     }.also { col.addView(it) }
 }

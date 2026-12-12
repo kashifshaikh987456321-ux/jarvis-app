@@ -15,7 +15,11 @@ import android.widget.*
 
 class MainActivity : Activity() {
     private val h = Handler(Looper.getMainLooper())
-    override fun onResume() { super.onResume(); Overlay.appVisible = true }
+    override fun onResume() {
+        super.onResume(); Overlay.appVisible = true
+        // permission abhi di ho to backup shuru karo aur purani yaad wapas lo
+        if (!Memory.backupOn()) try { Memory.init(this) } catch (e: Exception) {}
+    }
     override fun onPause() { Overlay.appVisible = false; super.onPause() }
     private lateinit var statusView: TextView
     private lateinit var startBtn: Button
@@ -49,6 +53,16 @@ class MainActivity : Activity() {
         CrashLog.install(this)
         try { Memory.init(this) } catch (e: Exception) {}
         val prefs = getSharedPreferences("jarvis", MODE_PRIVATE)
+        // pehli baar: memory ko uninstall se bachane ke liye All files access maango
+        if (!Memory.backupAllowed() && !prefs.getBoolean("asked_backup", false)) {
+            prefs.edit().putBoolean("asked_backup", true).apply()
+            android.app.AlertDialog.Builder(this).setTitle("Jarvis ki yaad bachayein")
+                .setMessage("Ye permission na ho to app uninstall ya dobara install karne par Jarvis ki sab baatein chali jaengi. Allow karoge to har baat Documents/JarvisMemory mein bhi save hogi aur reinstall par wapas aa jayegi.")
+                .setPositiveButton("Allow karo") { _, _ ->
+                    try { startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, android.net.Uri.parse("package:$packageName"))) } catch (e: Exception) {}
+                }
+                .setNegativeButton("Baad mein", null).show()
+        }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(12), d(10), d(12), d(20)) }
 
         // ---- top area: header, tabs, connector lines, Jarvis panel and START sit on one 360 x 276 dp board.
@@ -63,7 +77,7 @@ class MainActivity : Activity() {
         // header: logo, JARVIS, version, and the ONLINE / OFFLINE pill on the right
         at(LogoView(this), 14, 13, 22, 22)
         at(TextView(this).apply { text = "JARVIS"; textSize = 14f; typeface = Ui.MONO; setTextColor(Ui.TEXT); letterSpacing = 0.22f; gravity = Gravity.CENTER_VERTICAL }, 46, 14, 66, 20)
-        at(TextView(this).apply { text = "v115"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.GRAY); gravity = Gravity.CENTER_VERTICAL }, 117, 16, 30, 14)
+        at(TextView(this).apply { text = "v117"; textSize = 9f; typeface = Ui.MONO; setTextColor(Ui.GRAY); gravity = Gravity.CENTER_VERTICAL }, 117, 16, 30, 14)
         statusView = TextView(this).apply { textSize = 9f; typeface = Ui.MONO; letterSpacing = 0.1f; gravity = Gravity.CENTER }
         at(statusView, 276, 14, 72, 20)
 

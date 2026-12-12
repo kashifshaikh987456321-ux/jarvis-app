@@ -10,10 +10,14 @@ object CrashLog {
         val f = File(ctx.applicationContext.filesDir, "crash.txt")
         if (f.exists()) {
             try {
-                val t = f.readText().lines().filter { it.isNotBlank() }.take(4).joinToString(" | ")
-                Logx.add("Error: app crashed last time: $t")
+                val raw = f.readText()
+                val p = ctx.applicationContext.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
+                if (p.getString("crash_seen", "") != raw) {
+                    p.edit().putString("crash_seen", raw).apply()
+                    val t = raw.lines().filter { it.isNotBlank() }.take(4).joinToString(" | ")
+                    Logx.add("Error: app crashed last time: $t")
+                }
             } catch (e: Exception) {}
-            f.delete()
         }
         if (done) return
         done = true

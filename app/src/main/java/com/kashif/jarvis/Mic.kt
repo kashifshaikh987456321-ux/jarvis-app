@@ -162,7 +162,7 @@ class BargeIn(private val onTrigger: () -> Unit) {
                 } else {
                     out.write(bytes)
                     if (rms > 800.0) { silentMs = 0; loud++ } else silentMs += 100
-                    if (silentMs >= 2600 || out.size() > 16000 * 2 * 60) break
+                    if (silentMs >= 3500 || out.size() > 16000 * 2 * 60) break
                 }
             }
         } catch (e: Exception) {
