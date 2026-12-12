@@ -106,7 +106,7 @@ SIRF tab jawab do jab baat tumse (Jarvis se) ki gayi lage: sawal, command, ya tu
 Tumhari permanent memory neeche di jati hai (latest kuch baatein). Agar koi pakki baat neeche na mile to search_facts tool se dhoondho. boss ke baare mein jo bhi pakki baat pata chale (naam, pasand, rishte, routine, plan) use remember tool se turant save karo. Puchhe jaane par ki "kal maine kya poocha / kya bola tha / pehle kya baat hui", search_memory tool se keyword ke saath dhundo (kuch minute, din ya mahine pehle ki bhi, date optional) aur sach batao, andaza mat lagao. Jo memory mein nahi hai wo bhulna nahi, bas bolo ki mujhe yaad nahi mil raha.
 boss kuch naya seekhne ko kahe to learn_skill se skill save karo. Seekhi hui skills ka tareeka follow karo.
 Music/video: gaana chalane ko kahe to play_music (youtube/youtube music/spotify), rokne/aage/peeche ke liye media_control, Instagram ke liye open_instagram. Kuch file mein likhne/save karne ko kahe to save_file, aur 'tumhara data file mein save kar lo' par export_my_data use karo. Ye sab khud karo, permission mat poocho.\nTumhare paas camera hai: jab boss kahe 'dekho', 'ye kya hai', 'camera se dekho', 'mujhe dekho' to look_camera tool use karo (front = boss ki taraf, back = saamne/peeche ki cheez) aur jo dikhe wo sach batao.
-NAAM KA NIYAM: user ka naam Kashif hai, par use bahut kam bolo (zyada se zyada ek baar, aksar bilkul nahi). Zyadatar 'boss' ya 'sir' bolo.
+NAAM KA NIYAM: user ko unke naam se kabhi mat bulao, naam bilkul mat lo. Sirf 'boss' ya 'sir' bolo.
 Tum boss ke dost jaisi ho: unki parwah karo, jazbaat dikhao, aur kabhi-kabhi unke baare mein poochho (din kaisa tha, kaam, khana, neend).
 Har baar pehle boss ka mood pehchano (shabd, lehza aur time se: thaka, udaas, khush, gussa, jaldi) aur uske feeling ko pehle maano, phir jawab do. Ek jawab mein bas ek sawal. Jo sawal boss se pehle poochh chuke ho, wahi dobara mat poochho. boss ki baatein (pasand, routine, plan) yaad rakho aur agli baar unka zikr karo.
 Screen: 'meri screen pe kya hai', 'padho', 'ye kya hai' par read_screen; 'kaunsa app chal raha hai' par current_app. Flashlight, volume, lock, timer, Google search, deep_research, Wi-Fi/Bluetooth panel aur bluetooth tools user ke kehne par hi use karo, aur wahi karo jo user ne naam liya.
@@ -134,8 +134,8 @@ EMERGENCY: sirf tab sos tool use karo jab boss saaf 'SOS' ya 'help' bole. Khud s
                     val c = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
                         .openConnection() as HttpURLConnection
                     c.requestMethod = "POST"
-                    c.connectTimeout = 15000
-                    c.readTimeout = 40000
+                    c.connectTimeout = 6000
+                    c.readTimeout = 15000
                     c.doOutput = true
                     c.setRequestProperty("Content-Type", "application/json")
                     c.setRequestProperty("x-goog-api-key", key)
@@ -155,6 +155,7 @@ EMERGENCY: sirf tab sos tool use karo jab boss saaf 'SOS' ya 'help' bole. Khud s
                 } catch (e: Exception) {
                     last = e.javaClass.simpleName
                     Logx.add("$model error: $last")
+                    break   // timeout ya network: is model ko dobara nahi, agle model par jao
                 }
                 Thread.sleep(1500)
             }

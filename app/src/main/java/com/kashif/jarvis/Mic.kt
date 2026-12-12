@@ -17,7 +17,7 @@ object Mic {
     fun record(maxMs: Int = 20000, waitMs: Int = 7000, endSilenceMs: Int = 2000, road: Boolean = true, alive: () -> Boolean = { true }): ByteArray? {
         val minBuf = AudioRecord.getMinBufferSize(SR, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val rec = try {
-            AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, SR, AudioFormat.CHANNEL_IN_MONO,
+            AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, SR, AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuf, SR))
         } catch (e: Exception) { Logx.add("Mic error: ${e.javaClass.simpleName}"); return null }
         if (rec.state != AudioRecord.STATE_INITIALIZED) { rec.release(); Logx.add("Mic init fail"); return null }

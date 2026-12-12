@@ -26,7 +26,7 @@ class CharacterActivity : Page() {
         col.addView(sp)
         btn("Test this voice") {
             Thread {
-                val ok = GeminiVoice.say(this, prefs.getString("key", "") ?: "", "Namaste Kashif, main Jarvis hoon. Aaj aap kaise ho?", true)
+                val ok = GeminiVoice.say(this, prefs.getString("key", "") ?: "", "Namaste boss, main Jarvis hoon. Aaj aap kaise ho?", true)
                 Logx.add("Voice test: " + if (ok) "played" else "failed")
             }.start()
         }

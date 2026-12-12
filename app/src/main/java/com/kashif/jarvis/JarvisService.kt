@@ -32,7 +32,7 @@ import java.util.concurrent.TimeUnit
 private const val WHATS_NEW_VER = "v117"
 private const val WHATS_NEW = "Naye update v117 mein: Memory ab pehle se kahin zyada mazboot hai. Har baat poori save hoti hai, aur search puri history mein hota hai. Pehli baar All files access allow karo, to uninstall ya naya install karne par bhi memory aur awaaz wapas aayegi. Kuch bhi apne aap delete nahi hota, sirf aapke button ya bolne par. Briefing ek din mein ek baar aati hai, dobara nahi. Awaaz ki pehchaan badalti awaaz ke saath dheere-dheere update hoti hai. Ab jawab tab milega jab aap 3.5 second tak chup ho jao, taaki aapki poori baat sune."
 
-private val JSTYLE = "BOLNE KA ANDAAZ: user ko boss ya sir bolo; naam bahut kam (zyada se zyada ek baar, aksar bilkul nahi). Har vakya poora aur sahi Hinglish mein ho: sahi kriya (hai, ho, rahe ho, gaye ho, rahega), sahi sawal (kya, kaise, kya aap, sab theek hai na), koi shabd-ka-shabd anuvaad nahi, koi tuta-phuta vakya nahi. Har baar naye shabd aur naya andaaz, pichle jawab copy mat karo. Tum boss ke kareeb dost ho: unke din, neend, khana aur mood ke baare mein pyaar aur fikr se poochho. Andaaz ke namune (shabd copy mat karna): boss, aaj itni late aaye ho, sab theek hai? kuch hua tha kya, ya busy the? aur lagta hai aap din bhar ke kaam se thak gaye ho."
+private val JSTYLE = "BOLNE KA ANDAAZ: user ko boss ya sir bolo; naam kabhi nahi, sirf boss ya sir. Har vakya poora aur sahi Hinglish mein ho: sahi kriya (hai, ho, rahe ho, gaye ho, rahega), sahi sawal (kya, kaise, kya aap, sab theek hai na), koi shabd-ka-shabd anuvaad nahi, koi tuta-phuta vakya nahi. Har baar naye shabd aur naya andaaz, pichle jawab copy mat karo. Tum boss ke kareeb dost ho: unke din, neend, khana aur mood ke baare mein pyaar aur fikr se poochho. Samay aur ginti hamesha Hindi shabdon mein likho (jaise saadhe nau baje, do baatein), digits ya colon (21:38) kabhi mat likho. Har shabd poora aur sahi likho, koi shabd beech mein mat kaato."
 
 // Pichli baat yaad dilane ka niyam: khud poochho, boss ko samjhana na pade
 private val RECALL_RULE = """YAADDASHT KA NIYAM: boss jab pichli baat, 'wo wali baat', 'jo maine kaha tha', 'kal', 'pehle', 'mahine pehle', 'kuch minute pehle' ka zikr kare, ya uski baat tumhe adhoori lage, to pehle upar wali baat-cheet (history) dekho, zaroorat ho to search_memory tool se dhundo. Phir khud poocho: 'kya aap ye baat kar rahe ho: <ek chhoti line mein wo baat>?' Andaza mat lagao. Jo na mile to seedha bolo ki yaad nahi aa raha. boss ko pichli baat khud yaad dilane ko mat kaho."""
@@ -222,12 +222,13 @@ class JarvisService : Service() {
         val gvNow = p.getString("gvoice_name", "Leda") ?: "Leda"
         if (gvNow != "Leda" && gvNow != "Charon") p.edit().putString("gvoice_name", "Leda").putString("gender", "female").putInt("vidx", 0).apply()
         val hist = (p.getString("greet_hist", "") ?: "").split("|||").filter { it.isNotBlank() }.takeLast(6)
-        val prompt = "boss ne abhi Jarvis app start kiya hai. Ghanta abhi: $hour (24 ghante). $gapText $usualText " + how + "Pichle vakyon jaisa mat likho: ${hist.joinToString(" | ")}. " + JSTYLE +
+        val hm = String.format(java.util.Locale.US, "%02d:%02d", hour, java.util.Calendar.getInstance().get(java.util.Calendar.MINUTE))
+        val prompt = "boss ne abhi Jarvis app start kiya hai. Abhi ${timeWord(hour)} hai, samay $hm. Samay ka zikr sirf is shabd se karo (${timeWord(hour)}), koi aur din ya raat ka shabd mat bolo. $gapText $usualText " + how + "Pichle vakyon jaisa mat likho: ${hist.joinToString(" | ")}. " + JSTYLE +
             (if (quick) "Koi sawal mat poochho. " else "Aakhir mein ek chhota sawal poochho, aaj ke din ya plan ke baare mein. Sawal poora aur sahi Hinglish mein ho: sahi kriya (hai, rahega, karoge) aur sawal-shabd (kya, kaise, koi, kaun), shabd-ka-shabd anuvaad nahi. Pehle poora vakya socho, phir bolo. ") +
             "Tum ${if (male) "male" else "female"} awaaz mein ho. 1-2 chhote Hinglish vakya, bilkul naye shabdon mein (har baar alag), emoji ya quotes nahi, [IGNORE] kabhi nahi. Saaf aur sahi grammar wala Hinglish likho, ajeeb ya adhoora vakya mat banao. Abhi ${timeWord(hour)} hai: raat ho to good morning mat bolna. " +
             Memory.context()
         var t = ""
-        t = (simpleBrain(prompt) ?: "").trim().replace("\n", " ").take(300)
+        t = cutAtSentence((simpleBrain(prompt) ?: "").trim().replace("\n", " "), 800)
         if (t.isBlank() || t.contains("[IGNORE]")) t = ""
         if (t.isNotBlank()) p.edit().putString("greet_hist", (hist + t).takeLast(6).joinToString("|||")).apply()
         // nothing is spoken at START: session() speaks this after you say "Hey Jarvis"
@@ -277,7 +278,7 @@ class JarvisService : Service() {
         val prompt = "boss ne kaha: \"$text\". Iska seedha, dostana jawab do, 1-2 Hinglish vakya mein. [IGNORE] mat likho. " + JSTYLE
         val one = JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt))))
         if (key.isNotBlank()) try {
-            val t = Gemini.simple(key, prompt, false).trim().take(200)
+            val t = cutAtSentence(Gemini.simple(key, prompt, false).trim(), 800)
             if (t.isNotBlank() && !t.contains("[IGNORE]") && t != "null") return t
         } catch (e: Exception) { Logx.add("Gemini forced fail: ${e.javaClass.simpleName}") }
         if (orKey.isNotBlank()) try {
@@ -322,6 +323,7 @@ class JarvisService : Service() {
     /** 90 seconds of silence: Jarvis talks first, like a friend who noticed you went quiet. */
     private fun timeWord(h: Int): String = when (h) { in 5..11 -> "subah"; in 12..16 -> "dopahar"; in 17..20 -> "shaam"; else -> "raat" }
 
+    // Chup rehne par AI se naya vakya (har baar alag). Samay sirf asli ghante se, "raat" ka andaza nahi.
     private fun idleChat() {
         val p = getSharedPreferences("jarvis", MODE_PRIVATE)
         val key = p.getString("key", "") ?: ""
@@ -329,11 +331,13 @@ class JarvisService : Service() {
         val male = p.getString("gender", "female") == "male"
         var t = ""
         if (key.isNotBlank()) try {
-            val prompt = "boss ne Jarvis ko bulaya tha par ab ${idleLines.size + 1}-wi baar lagbhag 90 second se kuch nahi bola. Ghanta: $hour (24 ghante). " +
-                "Ek dost ki tarah apni taraf se baat shuru karo: pyaar aur fikr se poochho, jaise raat ho to abhi tak kyun jaag rahe ho aur din kaisa gaya, ya lage ki thake hue ho to uska zikr karo. " +
-                "Jazbaat dikhao, insaan jaisa lage. Tum ${if (male) "male" else "female"} awaaz mein ho. 1-2 chhote, poore aur sahi grammar wale Hinglish vakya, bilkul naye shabd, emoji ya quotes nahi, [IGNORE] kabhi nahi. " +
-                "In jaisa mat bolo: ${idleLines.joinToString(" | ")}. " + JSTYLE + Memory.context()
-            t = (simpleBrain(prompt) ?: "").trim().replace("\n", " ").take(280)
+            val prompt = "boss ne Jarvis ko bulaya tha par ab ${idleLines.size + 1}-wi baar lagbhag 90 second se kuch nahi bola. " +
+                "Abhi ${timeWord(hour)} hai. Samay ka zikr karo to sirf yahi shabd use karo, dusra samay mat bolo. " +
+                "Ek dost ki tarah apni taraf se chhota sa poochho: pyaar se poochho ki chup kyun ho, ya kya hua, ya koi halka mazaak. Har baar naye shabdon mein. " +
+                "Tum ${if (male) "male" else "female"} awaaz mein ho. 1-2 chhote, poore aur sahi grammar wale Hinglish vakya, emoji ya quotes nahi, [IGNORE] kabhi nahi. " +
+                "Samay aur ginti Hindi shabdon mein likho, digits ya colon kabhi nahi. Har shabd poora aur sahi likho. " +
+                "In jaisa mat bolo: ${idleLines.joinToString(" | ")}. " + Memory.context()
+            t = cutAtSentence((simpleBrain(prompt) ?: "").trim().replace("\n", " "), 800)
         } catch (e: Exception) {}
         if (t.isBlank() || t.contains("[IGNORE]")) { Logx.add("Idle: jawab nahi bana"); return }
         idleLines.add(t); while (idleLines.size > 4) idleLines.removeAt(0)
@@ -355,10 +359,12 @@ class JarvisService : Service() {
             if (b.isNotBlank()) speak(b, true)
             prefetchGreeting()
             var idleCount = 0
+            var followUp = false   // jawab dene ke baad: 15 sec tak bina Hey Jarvis ke agli baat sunna
             var last = System.currentTimeMillis()
             while (running) {
+                if (followUp && System.currentTimeMillis() - last >= 15000) break   // 15 sec follow-up khatam: wapas Hey Jarvis mode
                 if (System.currentTimeMillis() - last >= 90000) {
-                    if (idleCount >= 3) break
+                    if (idleCount >= 1) break   // ek baar "chup kyun ho" poochh liya, ab wake word mode
                     idleCount++; idleChat(); last = System.currentTimeMillis()
                 }
                 val t0 = System.currentTimeMillis()
@@ -381,6 +387,7 @@ class JarvisService : Service() {
                 Memory.log("u", said); Memory.log("j", reply)
                 speak(reply)
                 last = System.currentTimeMillis()
+                followUp = true
                 // Alexa/Siri ki tarah: ek command, ek jawab, phir wapas so jao. Sirf tab aage suno jab beech mein bola ho ya Jarvis ne sawal poocha ho.
             }
         } catch (e: Throwable) {
@@ -796,13 +803,23 @@ class JarvisService : Service() {
         if (!interrupted) localSentences(splitSentences(text))
     }
 
-    /** Jarvis awaaz ke liye phone ki English (UK) awaaz; baaki sab ke liye default. */
+    /** Phone ki awaaz: pehle Hindi awaaz (offline) jo phone par ho, nahi to Charon ke liye English (UK), baaki ke liye default. */
     private fun brVoice() {
         try {
             val want = getSharedPreferences("jarvis", MODE_PRIVATE).getString("gvoice_name", "") == "Charon"
-            val v = if (want) tts?.voices?.firstOrNull { it.locale.language == "en" && it.locale.country == "GB" && !it.isNetworkConnectionRequired } else tts?.defaultVoice
+            val hi = tts?.voices?.firstOrNull { it.locale.language == "hi" && !it.isNetworkConnectionRequired }
+            val en = if (want) tts?.voices?.firstOrNull { it.locale.language == "en" && it.locale.country == "GB" && !it.isNetworkConnectionRequired } else null
+            val v = hi ?: en ?: tts?.defaultVoice
             if (v != null) tts?.voice = v
         } catch (e: Exception) {}
+    }
+
+    /** Lambi baat ko shabd ke beech se nahi, sentence ke end par kaatta hai. */
+    private fun cutAtSentence(s: String, max: Int): String {
+        if (s.length <= max) return s
+        val head = s.substring(0, max)
+        val end = head.lastIndexOfAny(charArrayOf('.', '!', '?', '।'))
+        return if (end > 0) head.substring(0, end + 1) else s
     }
 
     private fun splitSentences(text: String): List<String> =
@@ -903,7 +920,7 @@ class JarvisService : Service() {
             if (c == null) {
                 // Jarvis ki apni awaaz/gunj khatam hone do, phir sunna shuru
                 val gap = System.currentTimeMillis() - spokenAt
-                if (gap < 900) try { Thread.sleep(900 - gap) } catch (e: Exception) {}
+                if (gap < 1500) try { Thread.sleep(1500 - gap) } catch (e: Exception) {}
                 Viz.state = "listening"
                 c = Mic.record(maxMs = 90000, endSilenceMs = 3500, alive = { running }) ?: run { Viz.state = "idle"; return null }
                 Viz.state = "thinking"

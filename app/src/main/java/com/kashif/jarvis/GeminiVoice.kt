@@ -76,9 +76,9 @@ object GeminiVoice {
     )
 
     private fun style(gender: String, voice: String = ""): String {
-        if (voice == "Charon") return "Speak like Jarvis, the calm, precise, polite AI butler: measured pace, confident, slightly dry wit, a light British tone, in natural Hinglish. Say: "
+        if (voice == "Charon") return "Speak like Jarvis, the calm, precise, polite AI butler: measured pace, confident, slightly dry wit, a light British tone, in natural Hinglish with clear, correct pronunciation of every word, never spelling out letters or symbols. Say: "
         val who = if (gender == "male") "man" else "woman"
-        return "Speak like a warm, expressive young Indian $who talking to a close friend, in natural Hinglish. " +
+        return "Speak like a warm, expressive young Indian $who talking to a close friend, in natural Hinglish with clear, correct pronunciation of every word, never spelling out letters or symbols. " +
             "Use lively pitch changes, small pauses and soft laughs. Sound genuinely happy for good news, excited for exciting news and gently concerned when something is wrong. Say: "
     }
 
@@ -144,7 +144,7 @@ object GeminiVoice {
                 .put("speechConfig", JSONObject().put("voiceConfig", JSONObject()
                     .put("prebuiltVoiceConfig", JSONObject().put("voiceName", voice)))))
         val c = URL("https://generativelanguage.googleapis.com/v1beta/models/$MODEL:generateContent").openConnection() as HttpURLConnection
-        c.requestMethod = "POST"; c.connectTimeout = 15000; c.readTimeout = 60000; c.doOutput = true
+        c.requestMethod = "POST"; c.connectTimeout = 8000; c.readTimeout = 20000; c.doOutput = true
         c.setRequestProperty("Content-Type", "application/json")
         c.setRequestProperty("x-goog-api-key", key)
         c.outputStream.use { it.write(body.toString().toByteArray()) }

@@ -383,12 +383,17 @@ object Memory {
         }
     }
 
+    // Samay ka sahi shabd, ghante se: subah, dopahar, shaam, raat (andaaze se nahi)
+    fun timeWord(): String = when (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) {
+        in 5..11 -> "subah"; in 12..16 -> "dopahar"; in 17..20 -> "shaam"; else -> "raat"
+    }
+
     // ---------- context for Gemini ----------
     fun context(): String {
         val all = facts()
         val fx = all.takeLast(300)
         val more = if (all.size > fx.size) "\n(Ye sirf latest ${fx.size} baatein hain. Purani baat ke liye search_facts tool se dhoondho.)" else ""
-        return "\n\nAaj ki tareekh: ${today()} (kal = ${SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(System.currentTimeMillis() - 86400000))}).\n" +
+        return "\n\nAaj ki tareekh: ${today()}, abhi ka samay ${SimpleDateFormat("HH:mm", Locale.US).format(Date())}, yaani ${timeWord()} (sirf yahi samay sahi hai, din ya raat ka andaza isi se lagao) (kal = ${SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(System.currentTimeMillis() - 86400000))}).\n" +
             "TUMHARI PERMANENT MEMORY (Kashif ke baare mein jo pata hai):\n" +
             (if (fx.isEmpty()) "(abhi kuch nahi)" else fx.joinToString("\n") { "- $it" }) + more +
             "\n\nSEEKHI HUI SKILLS (request in se match kare to inka tareeka follow karo, tools use karke):\n" + skillsForPrompt()
