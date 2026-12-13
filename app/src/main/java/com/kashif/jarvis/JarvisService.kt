@@ -357,6 +357,10 @@ class JarvisService : Service() {
             if (nw.isNotBlank()) speak(nw, true)
             val b = pendingBrief; pendingBrief = ""
             if (b.isNotBlank()) speak(b, true)
+            // Files ka purana record: sirf update ke baad revise check; Trash ki 60 din wali safai bina bole
+            JFiles.sweep(this)
+            val rv = JFiles.revision(this)
+            if (rv != null && rv.isNotBlank()) speak(rv, true)
             prefetchGreeting()
             var idleCount = 0
             var followUp = false   // jawab dene ke baad: 15 sec tak bina Hey Jarvis ke agli baat sunna
@@ -375,6 +379,9 @@ class JarvisService : Service() {
                 Logx.add("You: $said")
                 if (isFullStop(said)) { shutdown(); return }
                 if (isShutdown(said)) { sleepMode(); return }
+                // File kaam ka "haan / nahi" pehle: khatarnaak kaam (delete, overwrite) yahin confirm hota hai
+                val fr = JFiles.answer(said)
+                if (fr != null) { Memory.log("u", said); Memory.log("j", fr); speak(fr, true); last = System.currentTimeMillis(); followUp = true; continue }
                 if (isPause(said)) { last = System.currentTimeMillis(); continue }
                 if (isContinue(said) && (GeminiVoice.canResume() || resumeSentences.isNotEmpty())) {
                     resumeSpeech(); last = System.currentTimeMillis(); continue

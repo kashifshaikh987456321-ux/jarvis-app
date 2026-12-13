@@ -68,6 +68,13 @@ object Tools {
         .put(fn("read_screen", "Abhi screen par jo likha hai use padho. Bank/UPI apps ko nahi padhta. Jab user kahe 'screen pe kya hai', 'padho', 'ye kya hai'.", emptyMap(), emptyList()))
         .put(fn("set_sos_contact", "Emergency (SOS) contact set karo, jab user kahe 'SOS contact ... ko banao'.", mapOf("who" to "Contact ka naam"), listOf("who")))
         .put(fn("sos", "EMERGENCY: SOS contact ko location ke saath help message bhejo. Sirf tab jab user saaf 'SOS' ya 'help' bole.", emptyMap(), emptyList()))
+        .put(fn("file_make_folder", "Phone mein naya folder banao. Bina folder ke naam ke Documents/Jarvis mein banega.", mapOf("path" to "Folder ka naam ya poora rasta, jaise Download/naya"), listOf("path")))
+        .put(fn("file_write", "Text file banao ya likho. Bina folder ke naam ke Documents/Jarvis mein save hogi. Pehle se hai to user se poochho.", mapOf("path" to "File ka naam ya rasta, jaise notes.txt", "content" to "File mein kya likhna hai"), listOf("path", "content")))
+        .put(fn("file_copy", "File ya folder ki copy banao.", mapOf("from" to "Kahan se (rasta)", "to" to "Kahan tak (rasta)"), listOf("from", "to")))
+        .put(fn("file_move", "File ya folder move karo. Naam badalne ke liye bhi: from mein purana rasta, to mein naya naam wala rasta.", mapOf("from" to "Kahan se (rasta)", "to" to "Kahan tak (rasta)"), listOf("from", "to")))
+        .put(fn("file_delete", "File ya folder delete karo. Asal mein Trash mein jaata hai, 60 din baad khatam hota hai. Pehle user se haan poochho.", mapOf("path" to "Rasta ya naam"), listOf("path")))
+        .put(fn("file_list", "Folder ke andar kya hai, batao. Khali chhodo to Documents/Jarvis.", mapOf("path" to "Folder ka rasta (optional)"), emptyList()))
+        .put(fn("file_empty_trash", "Trash ki sab cheezein hamesha ke liye delete karo. Pehle user se haan poochho.", emptyMap(), emptyList()))
 
     fun run(name: String, a: JSONObject, s: JarvisService): String {
     return try {
@@ -119,6 +126,13 @@ object Tools {
             "save_file" -> saveFile(a.optString("filename"), a.optString("content"), s)
             "export_my_data" -> saveFile(a.optString("filename").ifBlank { "Jarvis_data_" + Memory.today() + ".txt" },
                 "JARVIS DATA (" + Memory.today() + ")\n\nYAAD KI HUI BAATEIN\n" + Memory.dumpFacts() + "\n\nSKILLS\n" + Memory.dumpSkills() + "\n\nHAAL KI BAAT-CHEET\n" + Memory.dumpRecent(), s)
+            "file_make_folder" -> JFiles.makeFolder(a.optString("path"))
+            "file_write" -> JFiles.write(a.optString("path"), a.optString("content"))
+            "file_copy" -> JFiles.copy(a.optString("from"), a.optString("to"))
+            "file_move" -> JFiles.move(a.optString("from"), a.optString("to"))
+            "file_delete" -> JFiles.delete(a.optString("path"))
+            "file_list" -> JFiles.list(a.optString("path"))
+            "file_empty_trash" -> JFiles.emptyTrash()
             "look_camera" -> {
                 val key = s.getSharedPreferences("jarvis", Context.MODE_PRIVATE).getString("key", "") ?: ""
                 val jpg = Cam.snap(s, a.optString("which").lowercase().startsWith("f"))
