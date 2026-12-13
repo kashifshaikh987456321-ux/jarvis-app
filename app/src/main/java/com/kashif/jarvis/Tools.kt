@@ -139,7 +139,7 @@ object Tools {
                 if (jpg == null || jpg.isEmpty()) "Camera se photo nahi mil payi (permission ya camera busy). User ko batao."
                 else Gemini.vision(key, jpg, a.optString("question")).ifBlank { "Photo se kuch samajh nahi aaya." }
             }
-            "get_datetime" -> SimpleDateFormat("EEEE, d MMMM yyyy, hh:mm a", Locale("en", "IN")).format(Date())
+            "get_datetime" -> SimpleDateFormat("EEEE, d MMMM yyyy, h:mm a", Locale.ENGLISH).format(Date())
             "get_weather" -> weather(a.optString("city"), s)
             "read_notifications" -> JarvisNotifications.text()
             "open_app" -> openApp(a.optString("app"), s)

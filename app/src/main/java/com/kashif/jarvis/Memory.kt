@@ -388,12 +388,17 @@ object Memory {
         in 5..11 -> "subah"; in 12..16 -> "dopahar"; in 17..20 -> "shaam"; else -> "raat"
     }
 
+    // Tareekh aur samay ka pakka text (AI ko yahi diya jaata hai, wo khud hisaab na lagaye): 13 December 2026, Sunday, 7:29 PM
+    fun nowDate(): String = SimpleDateFormat("d MMMM yyyy", Locale.ENGLISH).format(Date())
+    fun nowWeekday(): String = SimpleDateFormat("EEEE", Locale.ENGLISH).format(Date())
+    fun nowClock(): String = SimpleDateFormat("h:mm a", Locale.ENGLISH).format(Date())
+
     // ---------- context for Gemini ----------
     fun context(): String {
         val all = facts()
         val fx = all.takeLast(300)
         val more = if (all.size > fx.size) "\n(Ye sirf latest ${fx.size} baatein hain. Purani baat ke liye search_facts tool se dhoondho.)" else ""
-        return "\n\nAaj ki tareekh: ${today()}, abhi ka samay ${SimpleDateFormat("HH:mm", Locale.US).format(Date())}, yaani ${timeWord()} (sirf yahi samay sahi hai, din ya raat ka andaza isi se lagao) (kal = ${SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(System.currentTimeMillis() - 86400000))}).\n" +
+        return "\n\nAaj ki tareekh: ${nowWeekday()}, ${nowDate()}. Abhi ka samay: ${nowClock()}, yaani ${timeWord()}. Sirf yahi tareekh aur samay sahi hain, kal ya pichli tareekh khud mat banao. Samay aur tareekh digits mein bolo (jaise 7:29 PM, 13 December 2026).\n" +
             "TUMHARI PERMANENT MEMORY (Kashif ke baare mein jo pata hai):\n" +
             (if (fx.isEmpty()) "(abhi kuch nahi)" else fx.joinToString("\n") { "- $it" }) + more +
             "\n\nSEEKHI HUI SKILLS (request in se match kare to inka tareeka follow karo, tools use karke):\n" + skillsForPrompt()
