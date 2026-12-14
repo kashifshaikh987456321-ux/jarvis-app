@@ -49,7 +49,10 @@ v116: Awaaz sirf do (Sona female, Jarvis male). Badlav ke liye poora vakya: "Son
 v117: Memory ab poori save hoti hai (koi character limit nahi), aur search puri history mein hota hai. Pehli baar All files access allow karo, to uninstall ya reinstall par memory aur awaaz wapas aati hai. Kuch bhi apne aap delete nahi hota, sirf aapke button ya bolne par. Snapshot har din facts, skills, diary ka Documents/JarvisMemory/snapshots mein banta hai. Briefing ek din mein ek baar. Key limit par bhi pichli baat history se chalti hai. Sirf meri awaaz setting save rehti hai, aur awaaz dheere-dheere badalne par bhi pehchanta hai. Jawab 3.5 second chup rehne par, poori baat sun kar. File ka naam pehle se ho to naya naam (_2) banta hai, purani file nahi badalti.
 v127: Jarvis ki awaaz (male) phone ki awaaz par bhi bhari aur dheemi hai, English UK awaaz se. Sona par Hindi awaaz.
 v128: File manager. Jarvis file bana, likh, copy, move, list kar sakta hai, kisi bhi naam se. Overwrite, bahar move, delete aur Trash khali karne se pehle haan ya nahi poochhta hai. Delete file Documents/Jarvis/Trash mein jaati hai, 60 din baad apne aap khali. 57 din par notification. Update ke baad revise check.
-v129: Samay 12 ghante ke digits mein (jaise 7:29 PM), tareekh digits mein (jaise 13 December 2026). Galat "kal" wali tareekh hata di. Greeting aur briefing mein bina data ke mausam ya notification nahi. Start par order: naya update, revise check, greeting (late ho to pichle din ke start se kitne minute late, digits mein, sawal ke saath), briefing, phir batao boss, aaj kya karna hai. Agar 3 minute ke andar dobara start kiya ho to briefing aur sawal nahi."""
+v129: Samay 12 ghante ke digits mein (jaise 7:29 PM), tareekh digits mein (jaise 13 December 2026). Galat "kal" wali tareekh hata di. Greeting aur briefing mein bina data ke mausam ya notification nahi. Start par order: naya update, revise check, greeting (late ho to pichle din ke start se kitne minute late, digits mein, sawal ke saath), briefing, phir batao boss, aaj kya karna hai. Agar 3 minute ke andar dobara start kiya ho to briefing aur sawal nahi.
+v130: Gemini awaaz na chale to phone ki awaaz nahi bolti, sirf VOICE LOG mein jawab dikhta hai. Ek hi awaaz rahti hai. Gemini awaaz ka wait 30 second, timeout par do keys tak try.
+v131: Start ki lines (update, revise, greeting, briefing, sawal) beech mein nahi katti, poori sunai deti hain. Bolte waqt galat "Interrupted" start ki lines mein nahi aata.
+v132: 90 second chup par Jarvis chup-chaap teen baar poochhta hai, har baar naya sawal. Teeno ke baad bhi chup rahe to bolta hai ki boss itne der kuch nahi bola, isliye main band ho raha hoon, aur poori tarah band ho jata hai (START button se hi wapas)."""
 
 class JarvisService : Service() {
     private val main = Handler(Looper.getMainLooper())
@@ -382,6 +385,25 @@ class JarvisService : Service() {
         speak(t, true)
     }
 
+    /** Teen baar poochhne ke baad bhi chup: Jarvis bolkar poori tarah band ho jaye (STOP jaisa, START button se hi wapas) */
+    private fun idleOff() {
+        val p = getSharedPreferences("jarvis", MODE_PRIVATE)
+        val key = p.getString("key", "") ?: ""
+        val male = p.getString("gender", "female") == "male"
+        var t = ""
+        if (key.isNotBlank()) try {
+            val prompt = "boss ne Jarvis se teen baar baat ki, par lagbhag 90 second se phir bhi kuch nahi bola. " +
+                "Ab tumhe khud band hona hai. Ek chhota Hinglish vakya bolo jiska matlab ho: boss aapne itne der kuch nahi bola, isliye main band ho raha hoon. Har baar naye shabdon mein. " +
+                "Tum ${if (male) "male" else "female"} awaaz mein ho. Emoji ya quotes nahi, [IGNORE] kabhi nahi. " +
+                "Samay ya ginti ho to digits mein likho. " + JSTYLE
+            t = cutAtSentence((simpleBrain(prompt) ?: "").trim().replace("\n", " "), 300)
+        } catch (e: Exception) {}
+        if (t.isBlank() || t.contains("[IGNORE]")) t = ""
+        Logx.add("Auto off: teen baar chup")
+        if (t.isNotBlank()) { Memory.log("j", t); speak(t, true) }
+        shutdown()
+    }
+
     private fun session() {
         Logx.active = true
         try {
@@ -389,18 +411,22 @@ class JarvisService : Service() {
             welcomeText = null
             nextGreet = null
             usedGreets.add(g); while (usedGreets.size > 8) usedGreets.removeAt(0)
-            // Start ka order: naya update, revise check, greeting (late ho to sawal ke saath), briefing, phir aaj kya karna hai
-            val nw = pendingNews; pendingNews = ""
-            if (nw.isNotBlank()) speak(nw, true)
-            // Files ka purana record: sirf update ke baad revise check; Trash ki 60 din wali safai bina bole
-            JFiles.sweep(this)
-            val rv = JFiles.revision(this)
-            if (rv != null && rv.isNotBlank()) speak(rv, true)
-            if (g.isNotBlank()) speak(g, true)
-            val b = pendingBrief; pendingBrief = ""
-            if (b.isNotBlank()) speak(b, true)
-            val ask = pendingAsk; pendingAsk = ""
-            if (ask.isNotBlank()) speak(ask, true)
+            // Start ki lines (update, revise, greeting, briefing, sawal) ke beech "Interrupted" nahi: poori line sunai de
+            noBarge = true
+            try {
+                // Start ka order: naya update, revise check, greeting (late ho to sawal ke saath), briefing, phir aaj kya karna hai
+                val nw = pendingNews; pendingNews = ""
+                if (nw.isNotBlank()) speak(nw, true)
+                // Files ka purana record: sirf update ke baad revise check; Trash ki 60 din wali safai bina bole
+                JFiles.sweep(this)
+                val rv = JFiles.revision(this)
+                if (rv != null && rv.isNotBlank()) speak(rv, true)
+                if (g.isNotBlank()) speak(g, true)
+                val b = pendingBrief; pendingBrief = ""
+                if (b.isNotBlank()) speak(b, true)
+                val ask = pendingAsk; pendingAsk = ""
+                if (ask.isNotBlank()) speak(ask, true)
+            } finally { noBarge = false }
             prefetchGreeting()
             var idleCount = 0
             var followUp = false   // jawab dene ke baad: 15 sec tak bina Hey Jarvis ke agli baat sunna
@@ -408,7 +434,7 @@ class JarvisService : Service() {
             while (running) {
                 if (followUp && System.currentTimeMillis() - last >= 15000) break   // 15 sec follow-up khatam: wapas Hey Jarvis mode
                 if (System.currentTimeMillis() - last >= 90000) {
-                    if (idleCount >= 1) break   // ek baar "chup kyun ho" poochh liya, ab wake word mode
+                    if (idleCount >= 3) { idleOff(); return }   // teen baar poochh liya, phir bhi chup: Jarvis khud band (STOP jaisa)
                     idleCount++; idleChat(); last = System.currentTimeMillis()
                 }
                 val t0 = System.currentTimeMillis()
@@ -776,6 +802,7 @@ class JarvisService : Service() {
     @Volatile private var welcomeText: String? = null   // greeting + plan question, spoken after "Hey Jarvis"
     @Volatile private var pendingNews = ""           // naye update ki poori list, briefing ke baad ek baar
     @Volatile private var pendingBrief = ""            // briefing fetched at START, spoken after the greeting
+    @Volatile private var noBarge = false   // start ki lines ke dauran "Interrupted" band
     @Volatile private var pendingAsk = ""              // briefing ke baad: "aaj kya karna hai" wala sawal
     private val usedGreets = ArrayList<String>()
 
@@ -823,6 +850,7 @@ class JarvisService : Service() {
     }
 
     private fun startBarge() {
+        if (noBarge) return
         val prefs = getSharedPreferences("jarvis", MODE_PRIVATE)
         synchronized(this) {
             if (barge != null) return
@@ -845,10 +873,31 @@ class JarvisService : Service() {
         val text = text0.replace("Kashif", "boss", ignoreCase = true)
         val prefs = getSharedPreferences("jarvis", MODE_PRIVATE)
         val useG = prefs.getBoolean("gvoice", true)
-        if (useG && GeminiVoice.say(this, prefs.getString("key", "") ?: "", text)) return
-        // Gemini TTS fail → Edge TTS try karo
-        // Edge TTS hata diya: uska endpoint 404 de raha tha, har baar 2 bekaar request. Seedha phone ki awaaz.
+        val key = prefs.getString("key", "") ?: ""
+        if (useG) {
+            // Jarvis ki ek hi awaaz: Gemini fail ho to phone ki awaaz nahi, is line ka sirf text (VOICE LOG) dikhega
+            for (part in chunkSentences(text, 1200)) {
+                if (interrupted) return
+                if (!GeminiVoice.say(this, key, part, true)) return
+            }
+            return
+        }
+        // Gemini awaaz band (settings) ho to hi phone ki awaaz
         if (!interrupted) localSentences(splitSentences(text))
+    }
+
+    /** Lambi baat ko sentence ke end par tukdon mein todo, har tukda max ke andar (Gemini ki 1500 limit ke liye) */
+    private fun chunkSentences(text: String, max: Int): List<String> {
+        if (text.length <= max) return listOf(text)
+        val out = ArrayList<String>()
+        val cur = StringBuilder()
+        for (s in splitSentences(text)) {
+            if (cur.isNotEmpty() && cur.length + s.length + 1 > max) { out.add(cur.toString()); cur.clear() }
+            if (cur.isNotEmpty()) cur.append(' ')
+            cur.append(s)
+        }
+        if (cur.isNotEmpty()) out.add(cur.toString())
+        return out
     }
 
     /** Phone ki awaaz. Jarvis (Charon) ke liye English (UK) awaaz, pitch neeche (taaki female na lage). Sona ke liye pehle Hindi awaaz (offline). */

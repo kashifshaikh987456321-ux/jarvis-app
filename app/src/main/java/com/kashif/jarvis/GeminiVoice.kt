@@ -102,9 +102,13 @@ object GeminiVoice {
 
     /** Saari keys try karo (jo thandi nahi hain). Sab khatam ho to null -> Edge/phone voice. */
     private fun fetchAny(key: String, text: String, voice: String, gender: String): ByteArray? {
+        var tries = 0
         for (k in Keys.order(key, "tts")) {
+            if (tries >= 2) break   // timeout par bhi do keys tak hi try karo, phir chup
+            tries++
             try { return fetch(k, text, voice, gender) }
-            catch (q: TtsQuota) { continue }
+            catch (q: TtsQuota) { tries-- ; continue }
+            catch (e: java.io.IOException) { Logx.add("Gemini awaaz timeout: ${e.javaClass.simpleName}, agli key try"); continue }
         }
         return null
     }
@@ -123,7 +127,7 @@ object GeminiVoice {
             val f = File(ctx.cacheDir, "v_" + sha(voice + text) + ".pcm")
             var pcm: ByteArray? = if (f.exists()) f.readBytes() else null
             if (pcm == null) {
-                if (!reserve(ctx, wait)) { Logx.add("Gemini voice: limit or gap, using phone voice"); return false }
+                if (!reserve(ctx, wait)) { Logx.add("Gemini awaaz ki daily limit khatam, is line ka sirf text dikh raha hai"); return false }
                 pcm = fetchAny(key, text, voice, gender) ?: return false
                 f.writeBytes(pcm)
             }
@@ -144,7 +148,7 @@ object GeminiVoice {
                 .put("speechConfig", JSONObject().put("voiceConfig", JSONObject()
                     .put("prebuiltVoiceConfig", JSONObject().put("voiceName", voice)))))
         val c = URL("https://generativelanguage.googleapis.com/v1beta/models/$MODEL:generateContent").openConnection() as HttpURLConnection
-        c.requestMethod = "POST"; c.connectTimeout = 8000; c.readTimeout = 20000; c.doOutput = true
+        c.requestMethod = "POST"; c.connectTimeout = 10000; c.readTimeout = 30000; c.doOutput = true
         c.setRequestProperty("Content-Type", "application/json")
         c.setRequestProperty("x-goog-api-key", key)
         c.outputStream.use { it.write(body.toString().toByteArray()) }
