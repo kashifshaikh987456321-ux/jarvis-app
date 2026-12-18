@@ -32,7 +32,7 @@ import java.util.concurrent.TimeUnit
 private const val WHATS_NEW_VER = "v129"
 private const val WHATS_NEW = "Naye update v129 mein, aur v128 ke saath: Ab Jarvis aapki files sambhalta hai. Bolo jarvis naam ki file bana, ya koi bhi naam. File bana sakta hai, likh sakta hai, copy, move aur list kar sakta hai. Overwrite, bahar move, delete aur Trash khali karna, sab pehle aapse haan ya nahi poochh kar hote hain. Delete hui file Documents Jarvis Trash mein jaati hai, 60 din baad apne aap khali ho jaati hai, aur 57 din par notification aata hai. Files Documents mein Jarvis folder mein rehti hain, reinstall ya update ke baad bhi wapas milti hain, bas All files access allow rakhna. Update ke baad Jarvis pichle kaam ka record dekh kar batata hai ki sab revise ho gaya ya kya gadbad hai. Ab samay 12 ghante ke format mein digits mein milega, jaise 7:29 PM, aur tareekh jaise 13 December 2026. Greeting aur briefing mein mausam ya notification ki bina data ke baat nahi hogi. Galat tareekh wali line hata di gayi hai. Start par ab ye order hai: naya update, revise check, greeting, agar aap pichle din ke start se der se aaye ho to kitne minute late, phir briefing, phir batao boss, aaj kya karna hai. Agar 3 minute ke andar dobara start kiya ho to briefing aur sawal nahi hote."
 
-private val JSTYLE = "BOLNE KA ANDAAZ: user ko boss ya sir bolo; naam kabhi nahi, sirf boss ya sir. Har vakya poora aur sahi Hinglish mein ho: sahi kriya (hai, ho, rahe ho, gaye ho, rahega), sahi sawal (kya, kaise, kya aap, sab theek hai na), koi shabd-ka-shabd anuvaad nahi, koi tuta-phuta vakya nahi. Har baar naye shabd aur naya andaaz, pichle jawab copy mat karo. Tum boss ke kareeb dost ho: unke din, neend, khana aur mood ke baare mein pyaar aur fikr se poochho. Samay, tareekh aur ginti hamesha digits mein likho: samay 12 ghante wale format mein (jaise 7:29 PM), tareekh jaise 13 December 2026, ginti jaise 2 baatein. Samay ya tareekh Hindi shabdon mein kabhi mat likho (jaise saadhe nau baje galat hai). Samay sirf wahi likho jo diya gaya ho, khud hisaab mat lagao. Har shabd poora aur sahi likho, koi shabd beech mein mat kaato."
+private val JSTYLE = "BOLNE KA ANDAAZ: user ko boss ya sir bolo; naam kabhi nahi, sirf boss ya sir. Har vakya poora aur sahi Hinglish mein ho: sahi kriya (hai, ho, rahe ho, gaye ho, rahega), sahi sawal (kya, kaise, kya aap, sab theek hai na), koi shabd-ka-shabd anuvaad nahi, koi tuta-phuta vakya nahi. Har baar naye shabd aur naya andaaz, pichle jawab copy mat karo. Boss ke din, mood, neend ya khane ke baare mein sawal mat poochho. Aam Hinglish bolo (theek hai, chalo, batao, kya hua); manzoor, sukoon, guzara, mutabiq jaise bhaari shabd mat bolo. Samay, tareekh aur ginti hamesha digits mein likho: samay 12 ghante wale format mein (jaise 7:29 PM), tareekh jaise 13 December 2026, ginti jaise 2 baatein. Samay ya tareekh Hindi shabdon mein kabhi mat likho (jaise saadhe nau baje galat hai). Samay sirf wahi likho jo diya gaya ho, khud hisaab mat lagao. Har shabd poora aur sahi likho, koi shabd beech mein mat kaato."
 
 // Pichli baat yaad dilane ka niyam: khud poochho, boss ko samjhana na pade
 private val RECALL_RULE = """YAADDASHT KA NIYAM: boss jab pichli baat, 'wo wali baat', 'jo maine kaha tha', 'kal', 'pehle', 'mahine pehle', 'kuch minute pehle' ka zikr kare, ya uski baat tumhe adhoori lage, to pehle upar wali baat-cheet (history) dekho, zaroorat ho to search_memory tool se dhundo. Phir khud poocho: 'kya aap ye baat kar rahe ho: <ek chhoti line mein wo baat>?' Andaza mat lagao. Jo na mile to seedha bolo ki yaad nahi aa raha. boss ko pichli baat khud yaad dilane ko mat kaho."""
@@ -52,7 +52,8 @@ v128: File manager. Jarvis file bana, likh, copy, move, list kar sakta hai, kisi
 v129: Samay 12 ghante ke digits mein (jaise 7:29 PM), tareekh digits mein (jaise 13 December 2026). Galat "kal" wali tareekh hata di. Greeting aur briefing mein bina data ke mausam ya notification nahi. Start par order: naya update, revise check, greeting (late ho to pichle din ke start se kitne minute late, digits mein, sawal ke saath), briefing, phir batao boss, aaj kya karna hai. Agar 3 minute ke andar dobara start kiya ho to briefing aur sawal nahi.
 v130: Gemini awaaz na chale to phone ki awaaz nahi bolti, sirf VOICE LOG mein jawab dikhta hai. Ek hi awaaz rahti hai. Gemini awaaz ka wait 30 second, timeout par do keys tak try.
 v131: Start ki lines (update, revise, greeting, briefing, sawal) beech mein nahi katti, poori sunai deti hain. Bolte waqt galat "Interrupted" start ki lines mein nahi aata.
-v132: 90 second chup par Jarvis chup-chaap teen baar poochhta hai, har baar naya sawal. Teeno ke baad bhi chup rahe to bolta hai ki boss itne der kuch nahi bola, isliye main band ho raha hoon, aur poori tarah band ho jata hai (START button se hi wapas)."""
+v132: 90 second chup par Jarvis chup-chaap teen baar poochhta hai, har baar naya sawal. Teeno ke baad bhi chup rahe to bolta hai ki boss itne der kuch nahi bola, isliye main band ho raha hoon, aur poori tarah band ho jata hai (START button se hi wapas).
+v133: Awaaz badalne ka hukm sirf chhote vakya par chalta hai, aur "sona" sirf poore shabd ke roop mein. "Version" shabd se awaaz nahi badalti. "Sona par jao" ko awaaz badalna nahi samjhega. Jarvis ab mood ya "din kaisa guzara" wale sawal nahi poochhta, aur sach mein na hue check ko hua nahi bolta. Files ab Documents ke seedhe andar banti hain, Jarvis ke folder mein nahi. Apni awaaz ka filter ab sirf khaas shabdon par chalta hai, taaki boss ki baat kam ignore ho. Gemini ki galti ka asli message log mein dikhta hai."""
 
 class JarvisService : Service() {
     private val main = Handler(Looper.getMainLooper())
@@ -80,14 +81,17 @@ class JarvisService : Service() {
         spokenAt = System.currentTimeMillis()
     }
 
-    /** Jo sunai diya wo kahin Jarvis ki apni abhi boli hui baat to nahi? */
+    // Aam shabd (hai, kya, aap, boss) echo pakadne mein nahi ginte, warna boss ki asli baat ignore ho jaati hai
+    private val ECHO_SKIP = setOf("boss", "sir", "haan", "hoon", "hain", "hai", "kya", "kaise", "kaisa", "aap", "aapka", "aur", "mein", "main", "mujhe", "tum", "tumhara", "karo", "karna", "nahi", "bhi", "toh", "yeh", "wala", "wali", "abhi", "theek", "accha", "bolo", "batao", "dekho", "raha", "rahi", "rahe", "liye", "lekin", "phir", "agar", "jab", "tab", "bahut", "sab", "wahi", "koi", "kuch", "pe", "par", "the", "tha", "thi", "ye", "wo", "woh")
+
+    /** Jo sunai diya wo kahin Jarvis ki apni abhi boli hui baat to nahi? Sirf khaas shabdon par, aur zyada milne par hi. */
     private fun isEcho(heard: String): Boolean {
         if (System.currentTimeMillis() - spokenAt > 90000) return false
-        val hw = words(heard)
+        val hw = words(heard).filter { it.length >= 4 && it !in ECHO_SKIP }
         if (hw.size < 3) return false
-        val sw = words(spokenRecent.joinToString(" ")).toSet()
+        val sw = words(spokenRecent.joinToString(" ")).filter { it.length >= 4 }.toSet()
         val same = hw.count { it in sw }
-        return same.toDouble() / hw.size >= 0.5
+        return same.toDouble() / hw.size >= 0.6
     }
     @Volatile private var lastHeard = ""
     @Volatile private var lastHeardAt = 0L
@@ -227,7 +231,7 @@ class JarvisService : Service() {
             phoneKilled && !askedToday -> "Phone ne Jarvis ko thodi der ke liye band kar diya tha. Ek chhota vakya bolo ki tum wapas aa gayi ho, aur bata do ki battery setting theek karne se ye nahi hoga. Bas ek baar bolna. "
             phoneKilled -> "Tum abhi wapas aayi ho. Band hone ki baat mat chhedna, bas khushi se haan, wapas aa gayi jaisa chhota vakya bolo. "
             quick -> "boss ne khud Jarvis band karke abhi wapas start kiya hai. Koi sawal mat poochho, bas khushi se haan, wapas aa gayi jaisa chhota vakya bolo. "
-            else -> "Pehle feel karo ki boss kaisa lag raha hai (time se aur pichhli baat se), phir uske hisaab se bolo. Agar bahut der baad aaya to yaad karne ya fikr karne wali baat (kya hua, kahan the, itni der kaise), subah ho to fresh andaaz, raat ho to thakan ya aaram ki baat. "
+            else -> "Seedha aur sahaj vakya bolo, samay ke hisaab se (subah, dopahar, shaam ya raat). Mood, din, thakan, khana ya neend ka sawal mat poochho. "
         }
         if (phoneKilled && !askedToday) p.edit().putString("restart_asked_day", today).apply()
         val gvNow = p.getString("gvoice_name", "Leda") ?: "Leda"
@@ -238,7 +242,7 @@ class JarvisService : Service() {
             lateBy % 60 == 0 -> "${lateBy / 60} ghante"
             else -> "${lateBy / 60} ghante ${lateBy % 60} minute"
         }
-        val lateLine = if (late) "Aaj ${clock12(nowMin)} par start hua, pichle din pehli baar ${clock12(prevMin)} par hua tha, yaani $lateText late. Ye baat ek chhote sawal ki tarah poochho (kyun late hue, sab theek hai na), har baar naye shabdon mein, aur ginti digits mein likho: $lateText. " else ""
+        val lateLine = if (late) "Aaj ${clock12(nowMin)} par start hua, pichle din pehli baar ${clock12(prevMin)} par hua tha, yaani $lateText late. Ye baat ek chhote sawal ki tarah poochho (kyun late hue), har baar naye shabdon mein, aur ginti digits mein likho: $lateText. " else ""
         val prompt = "boss ne abhi Jarvis app start kiya hai. Abhi ${timeWord(hour)} hai, abhi ka samay ${Memory.nowClock()}, aaj ${Memory.nowWeekday()}, ${Memory.nowDate()}. Samay aur tareekh sirf yahi likho. $gapText " + how + lateLine +
             "Mausam, thand, garmi, hawa, notification, message ya khabar ka zikr bilkul mat karo, ye tumhe abhi pata nahi. " +
             "Pichle vakyon jaisa mat likho: ${hist.joinToString(" | ")}. " + JSTYLE +
@@ -341,16 +345,16 @@ class JarvisService : Service() {
         if (key.isNotBlank()) try {
             val t = Gemini.simple(key, prompt, false).trim()
             if (t.isNotBlank() && !t.contains("[IGNORE]") && t != "null") return t
-        } catch (e: Exception) { Logx.add("Gemini simple fail: ${e.javaClass.simpleName}") }
+        } catch (e: Exception) { Logx.add("Gemini simple fail: ${e.javaClass.simpleName} ${(e.message ?: "").take(120)}") }
         val one = JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt))))
         if (orKey.isNotBlank()) try {
             val t = oneShotText(OpenRouter.call(orKey, Gemini.SYSTEM, one))
             if (t.isNotBlank() && !t.contains("[IGNORE]") && t != "null") return t
-        } catch (e: Exception) { Logx.add("OpenRouter simple fail: ${e.javaClass.simpleName}") }
+        } catch (e: Exception) { Logx.add("OpenRouter simple fail: ${e.javaClass.simpleName} ${(e.message ?: "").take(120)}") }
         if (groqKey.isNotBlank()) try {
             val t = oneShotText(Groq.call(groqKey, Gemini.SYSTEM, one, Tools.declarations()))
             if (t.isNotBlank() && !t.contains("[IGNORE]") && t != "null") return t
-        } catch (e: Exception) { Logx.add("Groq simple fail: ${e.javaClass.simpleName}") }
+        } catch (e: Exception) { Logx.add("Groq simple fail: ${e.javaClass.simpleName} ${(e.message ?: "").take(120)}") }
         return null
     }
 
@@ -452,7 +456,7 @@ class JarvisService : Service() {
                 if (isContinue(said) && (GeminiVoice.canResume() || resumeSentences.isNotEmpty())) {
                     resumeSpeech(); last = System.currentTimeMillis(); continue
                 }
-                if (voiceCommand(said) && said.trim().split(Regex("\\s+")).size <= 8) continue
+                if (voiceCommand(said)) continue
                 if (isExit(said)) { brainSay("boss ne bye kaha, Jarvis ko band hona hai. Bolo ki zarurat ho to bula lena."); break }
                 // beech mein bola tha: pehle jo bol rahi thi wo poora karo, phir is baat ka jawab
                 if (GeminiVoice.canResume() || resumeSentences.isNotEmpty()) resumeSpeech()
@@ -515,19 +519,24 @@ class JarvisService : Service() {
     }
 
     private fun voiceCommand(said: String): Boolean {
+        // Awaaz badalne ka hukm sirf chhote vakya par chalta hai (6 shabd tak). Lamba vakya ho to awaaz nahi badlegi.
+        if (said.trim().split(Regex("\\s+")).size > 6) return false
         val s = said.lowercase()
         val tokens = s.split(Regex("[\\s,.]+"))
         // "Jarvis awaaz" = Jarvis ki apni awaaz. Akela "Jarvis" trigger nahi hai, warna har baat par awaaz badal jati.
         // Awaaz sirf tab badlegi jab poora badlav wala vakya ho ("Jarvis pe aao", "Leda pe aao", "Jarvis awaaz"). Akela naam kabhi nahi.
-        val JH = "(jarvis|जार्विस|जार्वीस|जारविस)"
-        val LH = "(sona|sonaa|सोना)"
+        // Poore shabd ke roop mein hi (sonata, sonam wagairah nahi). Leda aur sona dono Leda ki awaaz hain.
+        val JH = "(?<![\\p{L}\\p{M}])(jarvis|जार्विस|जार्वीस|जारविस)(?![\\p{L}\\p{M}])"
+        val LH = "(?<![\\p{L}\\p{M}])(sona|sonaa|leda|सोना)(?![\\p{L}\\p{M}])"
         val KI = "((ki|ka|ke|wali|wala|vali|की|का|वाली)[\\s,.]+)?"
         val AW = "(awaaz|awaz|aawaz|aawaaz|voice|आवाज़|आवाज)"
         val PE = "(pe|par|पे|पर)"
         val GO = "(aao|aa\\s*jao|aa\\s*jaao|ajao|aa\\s*jaiye|jao|आओ|आ\\s*जाओ|आजाओ|जाओ)"
-        fun hit(n: String) = Regex("$n[\\s,.]+$PE[\\s,.]+$GO").containsMatchIn(s) || Regex("$n[\\s,.]+$KI$AW").containsMatchIn(s)
+        // "sona par jao" neend ki baat bhi ho sakti hai, isliye Leda/sona ke liye sirf "aao" wale rup
+        val GO_AAO = "(aao|aa\\s*jao|aa\\s*jaao|ajao|aa\\s*jaiye|आओ|आ\\s*जाओ|आजाओ)"
+        fun hit(n: String, go: String = GO) = Regex("$n[\\s,.]+$PE[\\s,.]+$go").containsMatchIn(s) || Regex("$n[\\s,.]+$KI$AW").containsMatchIn(s)
         val jarvisAwaaz = hit(JH)
-        val byName: String? = if (!jarvisAwaaz && hit(LH)) "Leda" else null
+        val byName: String? = if (!jarvisAwaaz && hit(LH, GO_AAO)) "Leda" else null
         if (jarvisAwaaz) {
             getSharedPreferences("jarvis", MODE_PRIVATE).edit().putString("gender", "male").putString("gvoice_name", "Charon").apply(); Memory.syncSettings(this)
             Logx.add("Voice changed: Jarvis")
@@ -548,7 +557,7 @@ class JarvisService : Service() {
                 return true
             }
         }
-        if (!Regex("voice|awaaz|aawaz|आवाज|वर्जन|वर्ज़न|version").containsMatchIn(s)) return false
+        if (!Regex("voice|awaaz|awaz|aawaz|आवाज").containsMatchIn(s)) return false
         val p = getSharedPreferences("jarvis", MODE_PRIVATE)
         val gender: String? = when {
             Regex("female|फीमेल|फिमेल|ladki|लड़की|लडकी|औरत|woman").containsMatchIn(s) -> "female"
@@ -815,7 +824,7 @@ class JarvisService : Service() {
                 val h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
                 val male = p.getString("gender", "female") == "male"
                 val prompt = "User ne abhi tumhe (Jarvis ko) bulaya hai aur tum bolne ke liye ready ho. Tumhara bola jaane wala SIRF EK chhota naya Hinglish vakya likho (3 se 9 shabd) jo ye poochhe ki kya kaam hai, " +
-                    "jaise ek dost ya asli assistant bolta hai. Har baar bilkul alag shabd, andaaz aur mood rakho (kabhi mazaakiya, kabhi pyaara, kabhi seedha). " +
+                    "jaise ek dost ya asli assistant bolta hai. Har baar bilkul alag shabd aur andaaz rakho (kabhi mazaakiya, kabhi pyaara, kabhi seedha). " +
                     "Abhi samay ${Memory.nowClock()} hai (${timeWord(h)}). Tum ${if (male) "male" else "female"} awaaz mein ho. " +
                     "In pichle vakyon jaisa mat likho: ${usedGreets.joinToString(" | ")}. " +
                     "Sirf poora, sahi grammar wala vakya likho, quotes, emoji ya explanation nahi, aur [IGNORE] kabhi nahi. " + JSTYLE

@@ -17,7 +17,7 @@ import java.io.File
  * aur 60 din baad apne aap khatam hoti hai.
  */
 object JFiles {
-    const val APP_VER = "v132"
+    const val APP_VER = "v133"
     private const val DAY = 86400000L
     private const val TRASH_DAYS = 60
     private const val WARN_FROM_DAY = 57
@@ -39,13 +39,14 @@ object JFiles {
     private fun rel(f: File): String = f.absolutePath.removePrefix(root().absolutePath).trimStart('/')
     private fun top(f: File): String = rel(f).substringBefore('/')
 
-    /** Rasta root se (jaise Documents/Jarvis/notes.txt). Bina folder ke naam par Documents/Jarvis mein. */
+    /** Rasta root se (jaise Documents/Jarvis/notes.txt). Bina folder ke naam par seedha Documents mein. */
     private fun resolve(p: String): File? {
         var r = p.trim().replace('\\', '/').trimStart('/')
         if (r.isBlank() || r.split('/').any { it == ".." }) return null
         if (r == "Android" || r.startsWith("Android/")) return null
         if (r == STATE_REL || r == TRASH_REL || r.startsWith("$TRASH_REL/")) return null
-        if (!r.contains('/')) r = "Documents/Jarvis/$r"
+        // "Jarvis" naam ka folder Jarvis ke apne folder se takra jayega, isliye us naam ke saath (2) lagta hai
+        if (!r.contains('/')) r = if (r.equals("Jarvis", ignoreCase = true)) "Documents/Jarvis (2)" else "Documents/$r"
         return File(root(), r)
     }
 
