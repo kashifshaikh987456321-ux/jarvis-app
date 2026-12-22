@@ -12,6 +12,10 @@ class JarvisAccessibility : AccessibilityService() {
         @Volatile var latch: CountDownLatch? = null
         @Volatile var clicked = false
         @Volatile var currentPkg = ""
+        /** Aakhri baar jo screen ka text dekha: sirf phone ki memory mein (file ya Gemini mein nahi) */
+        @Volatile var snapshot = ""
+        @Volatile var snapshotPkg = ""
+        private var lastCap = 0L
         const val BLOCKED = "__BLOCKED__"
         private val BANK_APPS = setOf(
             "net.one97.paytm", "com.phonepe.app", "com.google.android.apps.nbu.paisa.user", "in.org.npci.upiapp",
@@ -70,6 +74,9 @@ class JarvisAccessibility : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {
+        if (e != null && (e.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED || e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)) {
+            try { captureScreen(e) } catch (ex: Exception) {}
+        }
         if (e != null && e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val p = e.packageName?.toString()
             if (!p.isNullOrBlank()) currentPkg = p
@@ -113,6 +120,18 @@ class JarvisAccessibility : AccessibilityService() {
             if (s.isNotEmpty() && !sb.endsWith("$s | ")) sb.append(s).append(" | ")
         }
         for (i in 0 until n.childCount) collectText(n.getChild(i), sb, depth + 1, max)
+    }
+
+    /** Screen badalne par (3 second ke gap se) text phone mein hi rakhta hai. Bank/UPI ka text kabhi nahi. */
+    private fun captureScreen(e: AccessibilityEvent) {
+        val now = System.currentTimeMillis()
+        if (now - lastCap < 3000L) return
+        val pkg = e.packageName?.toString() ?: return
+        if (pkg == applicationContext.packageName) return
+        lastCap = now
+        if (isBankApp(pkg)) { snapshot = ""; snapshotPkg = pkg; return }
+        val txt = readScreenText(1500)
+        if (txt.isNotBlank() && txt != BLOCKED) { snapshot = txt; snapshotPkg = pkg }
     }
 
     override fun onInterrupt() {}

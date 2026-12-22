@@ -53,7 +53,8 @@ v129: Samay 12 ghante ke digits mein (jaise 7:29 PM), tareekh digits mein (jaise
 v130: Gemini awaaz na chale to phone ki awaaz nahi bolti, sirf VOICE LOG mein jawab dikhta hai. Ek hi awaaz rahti hai. Gemini awaaz ka wait 30 second, timeout par do keys tak try.
 v131: Start ki lines (update, revise, greeting, briefing, sawal) beech mein nahi katti, poori sunai deti hain. Bolte waqt galat "Interrupted" start ki lines mein nahi aata.
 v132: 90 second chup par Jarvis chup-chaap teen baar poochhta hai, har baar naya sawal. Teeno ke baad bhi chup rahe to bolta hai ki boss itne der kuch nahi bola, isliye main band ho raha hoon, aur poori tarah band ho jata hai (START button se hi wapas).
-v133: Awaaz badalne ka hukm sirf chhote vakya par chalta hai, aur "sona" sirf poore shabd ke roop mein. "Version" shabd se awaaz nahi badalti. "Sona par jao" ko awaaz badalna nahi samjhega. Jarvis ab mood ya "din kaisa guzara" wale sawal nahi poochhta, aur sach mein na hue check ko hua nahi bolta. Files ab Documents ke seedhe andar banti hain, Jarvis ke folder mein nahi. Apni awaaz ka filter ab sirf khaas shabdon par chalta hai, taaki boss ki baat kam ignore ho. Gemini ki galti ka asli message log mein dikhta hai."""
+v133: Awaaz badalne ka hukm sirf chhote vakya par chalta hai, aur "sona" sirf poore shabd ke roop mein. "Version" shabd se awaaz nahi badalti. "Sona par jao" ko awaaz badalna nahi samjhega. Jarvis ab mood ya "din kaisa guzara" wale sawal nahi poochhta, aur sach mein na hue check ko hua nahi bolta. Files ab Documents ke seedhe andar banti hain, Jarvis ke folder mein nahi. Apni awaaz ka filter ab sirf khaas shabdon par chalta hai, taaki boss ki baat kam ignore ho. Gemini ki galti ka asli message log mein dikhta hai.
+v134: Start par briefing nahi aati, sirf "briefing" bolne par aati hai. Jagane ke liye "Jarvis" naam zaroori hai. Jagne ke baad bina naam ke baat hoti hai, aur sirf 90 second chup rehne par "chup kyun" poochta hai. Late ki baat greeting na bane to bhi boli jaati hai. Update ke baad naye changes aur system ki jaanch bolta hai, aur "update kya hua" poochne par bhi. Briefing ke liye "brief batao" bhi chalega, shaq ho to Jarvis poochega. Screen ka text sirf phone ki memory mein rehta hai, app band hone par clear ho jaata hai. Gemini ko sirf poochne par jata hai. Jarvis khud gadbad pakadta hai: wake word ruke to dobara chalu karta hai, mic ya accessibility ki kami par settings khol deta hai, aur GitHub par naya build ho to aapki haan par khud install karta hai."""
 
 class JarvisService : Service() {
     private val main = Handler(Looper.getMainLooper())
@@ -66,6 +67,30 @@ class JarvisService : Service() {
     @Volatile private var ttsReady = false
     @Volatile private var running = true
     @Volatile private var busy = false
+    @Volatile private var sessionEndAt = 0L
+    private var watchOn = false
+    private var wakeFixes = 0
+    private var lastUpdCheck = 0L
+    /** Har 20 second: wake word loop atka ho to dobara chalu, aur har 6 ghante mein GitHub par naya build dekhna (chupke se, bolta sirf poochne par) */
+    private val watchTick = object : Runnable {
+        override fun run() {
+            if (!running) { watchOn = false; return }
+            try {
+                val now = System.currentTimeMillis()
+                val w = wake
+                if (!busy && model != null && now - sessionEndAt > 8000L && (w == null || !w.alive())) {
+                    wakeFixes++
+                    if (wakeFixes <= 3) Logx.add("Auto-fix: wake word loop ruka tha, dobara chalu kiya")
+                    startWake()
+                } else if (w != null && w.alive()) wakeFixes = 0
+                if (now - lastUpdCheck > 6L * 3600_000L) {
+                    lastUpdCheck = now
+                    Thread { try { Logx.add("Update check: " + Updater.check(applicationContext)) } catch (e: Exception) {} }.start()
+                }
+            } catch (e: Exception) {}
+            main.postDelayed(this, 20000L)
+        }
+    }
     private val history = JSONArray()
 
     override fun onBind(i: Intent?): IBinder? = null
@@ -179,6 +204,7 @@ class JarvisService : Service() {
 
     private fun startWake() {
         val m = model ?: return
+        if (!watchOn) { watchOn = true; main.postDelayed(watchTick, 20000L) }
         if (!running || busy) return
         try {
             wake?.shutdown()
@@ -251,21 +277,66 @@ class JarvisService : Service() {
             Memory.context()
         var t = cutAtSentence((simpleBrain(prompt) ?: "").trim().replace("\n", " "), 800)
         if (t.isBlank() || t.contains("[IGNORE]")) t = ""
+        // Late hai to late ki baat zaroor boli jaye, bhale hi greeting AI se na bani ho ya late ka zikr na ho
+        if (late && !t.lowercase().contains("late")) t = (if (t.isBlank()) "" else "$t ") + lateSentence(lateText)
         if (t.isNotBlank()) p.edit().putString("greet_hist", (hist + t).takeLast(6).joinToString("|||")).apply()
         // nothing is spoken at START: session() speaks this after you say "Hey Jarvis"
         // naya update aaya ho to ek baar poori list bolo
         val seenVer = p.getString("seen_ver", "") ?: ""
-        pendingNews = if (seenVer != WHATS_NEW_VER) { p.edit().putString("seen_ver", WHATS_NEW_VER).apply(); WHATS_NEW } else ""
+        val upd = seenVer.isNotBlank() && seenVer != JFiles.APP_VER
+        val newList = if (upd) changesSince(seenVer) else ""
+        if (upd) p.edit().putString("update_from", seenVer).apply()
+        pendingNews = if (newList.isNotBlank()) "Ek min sir, app mein naye update hue hain. " + newList else ""
+        p.edit().putString("seen_ver", JFiles.APP_VER).apply()
+        readyFirst = !quick
         welcomeText = t
         Memory.log("j", t)
         pendingBrief = ""
         pendingAsk = ""
-        if (!quick && key.isNotBlank() && p.getString("last_brief2", "") != today && !Memory.userSpokeToday()) {
-            doBriefing(speakNow = false)     // fetched now, spoken right after the greeting
-            if (briefOk) p.edit().putString("last_brief2", today).apply() else Logx.add("Briefing START par nahi bana")
-        }
+        // Briefing START par nahi aati: sirf tab banegi jab boss "briefing" bolenge
         // briefing ke baad: "batao boss, aaj kya karna hai" (har baar naye shabdon mein, AI se)
         if (!quick && key.isNotBlank()) pendingAsk = askToday(p, male)
+    }
+
+    private val WAKE_RE = Regex("(?<![\\p{L}\\p{M}])(jarvis|jarvish|jarves|जार्विस|जार्वीस|जारविस|जार्विश)(?![\\p{L}\\p{M}])", RegexOption.IGNORE_CASE)
+    private fun hasWake(t: String): Boolean = WAKE_RE.containsMatchIn(t)
+    /** "uth jao", "jag jao" jaise jagane wale shabd */
+    private val WAKE_CMD = Regex("(uth\\s*jao|uth\\s*jaiye|uthiye|utho|jag\\s*jao|jaag\\s*jao|jagao|jaago|wake\\s*up|mai\\s*aa\\s*gaya|main\\s*aa\\s*gaya|mai\\s*aa\\s*gayi|aa\\s*gaya|aa\\s*gaye|aa\\s*gayi|agya|agyi|aa\\s*jao|उठ\\s*जाओ|जाग\\s*जाओ|जागो|आ\\s*गया|आ\\s*गई|मैं\\s*आ\\s*गया|मै\\s*आ\\s*गया)", RegexOption.IGNORE_CASE)
+    /** Jagane wala jumla: sirf "Jarvis" ya "Jarvis uth jao" jaisa, jisme koi asli command na ho */
+    private fun isWakePhrase(t: String): Boolean {
+        val rest = WAKE_CMD.replace(WAKE_RE.replace(t, " "), " ").replace(Regex("[\\s,.!?।]+"), " ").trim()
+        val words = rest.split(" ").filter { it.isNotBlank() }
+        return words.isEmpty() || (WAKE_CMD.containsMatchIn(t) && words.size <= 2)
+    }
+
+    /** Late ki baat, jab greeting mein late ka zikr na ho. Har baar alag shabd, digits mein. */
+    private fun lateSentence(lateText: String): String {
+        val pool = listOf(
+            "Boss, aaj aap pichle din se $lateText late aaye ho, kya wajah thi?",
+            "Aaj $lateText late start hua hai, kuch zaroori kaam tha kya?",
+            "Boss, aaj $lateText late ho gaye, itni der kyun lagi?",
+            "Aaj ka start pichle din se $lateText late hai, kya hua tha?"
+        )
+        return pool[((System.currentTimeMillis() / 60000) % pool.size).toInt()]
+    }
+
+    /** Version ke baad ke changes (CHANGELOG se), jaise "Version 133: ..." */
+    private fun changesSince(seen: String): String {
+        val from = verNum(seen)
+        return CHANGELOG.lines().map { it.trim() }
+            .filter { Regex("^v\\d+:").containsMatchIn(it) && verNum(it.substringBefore(':')) > from }
+            .joinToString(" ") { it.replaceFirst(Regex("^v(\\d+):"), "Version $1:") }
+    }
+
+    private fun verNum(s: String): Int = Regex("\\d+").find(s)?.value?.toIntOrNull() ?: -1
+
+    /** "update kya hua" poochne par: pichle update se ab tak ke changes + abhi ki jaanch */
+    private fun updateReport(): String {
+        val from = getSharedPreferences("jarvis", MODE_PRIVATE).getString("update_from", "") ?: ""
+        val ch = if (from.isBlank()) "" else changesSince(from)
+        val head = if (ch.isBlank()) "Pichle update ke baad koi naya change nahi hai." else "Pichle update se ab tak ye changes hain. $ch"
+        val upd = if (Updater.isNewer(this)) "GitHub par naya build hai, 'update install karo' bolein. " else ""
+        return head + " " + upd + JFiles.checkText(this)
     }
 
     /** Minute-of-day ko 12 ghante ke text mein badlo, jaise 1170 -> 7:30 PM */
@@ -419,6 +490,7 @@ class JarvisService : Service() {
             noBarge = true
             try {
                 // Start ka order: naya update, revise check, greeting (late ho to sawal ke saath), briefing, phir aaj kya karna hai
+                if (readyFirst) { readyFirst = false; speak(greetings[((System.currentTimeMillis() / 1000) % greetings.size).toInt()], true) }
                 val nw = pendingNews; pendingNews = ""
                 if (nw.isNotBlank()) speak(nw, true)
                 // Files ka purana record: sirf update ke baad revise check; Trash ki 60 din wali safai bina bole
@@ -433,10 +505,11 @@ class JarvisService : Service() {
             } finally { noBarge = false }
             prefetchGreeting()
             var idleCount = 0
-            var followUp = false   // jawab dene ke baad: 15 sec tak bina Hey Jarvis ke agli baat sunna
+            var briefAsk = false   // "briefing sunna chahte ho?" poocha hai, jawab ka intezaar
+            var updAsk = false     // "naya build install karun?" poocha hai, haan/nahi ka intezaar
+            var firstAfterWake = true   // jagane wale jumle ka bacha hissa (jaise "uth jao") command nahi hota
             var last = System.currentTimeMillis()
             while (running) {
-                if (followUp && System.currentTimeMillis() - last >= 15000) break   // 15 sec follow-up khatam: wapas Hey Jarvis mode
                 if (System.currentTimeMillis() - last >= 90000) {
                     if (idleCount >= 3) { idleOff(); return }   // teen baar poochh liya, phir bhi chup: Jarvis khud band (STOP jaisa)
                     idleCount++; idleChat(); last = System.currentTimeMillis()
@@ -444,6 +517,11 @@ class JarvisService : Service() {
                 val t0 = System.currentTimeMillis()
                 val said = listenOnce()      // conversation stays open until you say stop/bye or are silent for 90 s
                 if (said == null) { if (System.currentTimeMillis() - t0 < 600) try { Thread.sleep(600) } catch (e: Exception) {}; continue }
+                // Jagane wala jumla ("Jarvis uth jao") ka bacha hissa command nahi hai: is par kuch mat bolo
+                if (firstAfterWake) {
+                    firstAfterWake = false
+                    if (isWakePhrase(said)) { Logx.add("(jagane wala jumla, ignored): $said"); last = System.currentTimeMillis(); continue }
+                }
                 idleCount = 0; last = System.currentTimeMillis()
                 if (!running) break
                 Logx.add("You: $said")
@@ -451,7 +529,7 @@ class JarvisService : Service() {
                 if (isShutdown(said)) { sleepMode(); return }
                 // File kaam ka "haan / nahi" pehle: khatarnaak kaam (delete, overwrite) yahin confirm hota hai
                 val fr = JFiles.answer(said)
-                if (fr != null) { Memory.log("u", said); Memory.log("j", fr); speak(fr, true); last = System.currentTimeMillis(); followUp = true; continue }
+                if (fr != null) { Memory.log("u", said); Memory.log("j", fr); speak(fr, true); last = System.currentTimeMillis(); continue }
                 if (isPause(said)) { last = System.currentTimeMillis(); continue }
                 if (isContinue(said) && (GeminiVoice.canResume() || resumeSentences.isNotEmpty())) {
                     resumeSpeech(); last = System.currentTimeMillis(); continue
@@ -460,17 +538,66 @@ class JarvisService : Service() {
                 if (isExit(said)) { brainSay("boss ne bye kaha, Jarvis ko band hona hai. Bolo ki zarurat ho to bula lena."); break }
                 // beech mein bola tha: pehle jo bol rahi thi wo poora karo, phir is baat ka jawab
                 if (GeminiVoice.canResume() || resumeSentences.isNotEmpty()) resumeSpeech()
-                val reply = if (Regex("briefing|ब्रीफिंग|ब्रिफिंग|aaj ka update|आज का अपडेट|update batao|अपडेट बताओ|aaj ka haal|आज का हाल", RegexOption.IGNORE_CASE).containsMatchIn(said)) doBriefing() else think(said).ifBlank { Logx.add("(ignore hua, ab jawab de raha hoon)"); forceSimple(said) }
+                if (briefAsk) {
+                    briefAsk = false
+                    if (Regex("(?<![\\p{L}\\p{M}])(haan|han|ha|ji|yes|bilkul|sunao|batao|kar do|हाँ|हां|हा|जी)(?![\\p{L}\\p{M}])", RegexOption.IGNORE_CASE).containsMatchIn(said)) {
+                        doBriefing(); last = System.currentTimeMillis(); continue
+                    }
+                    if (Regex("(?<![\\p{L}\\p{M}])(nahi|nahin|mat|rehne|नहीं|नही)(?![\\p{L}\\p{M}])", RegexOption.IGNORE_CASE).containsMatchIn(said)) {
+                        speak("Theek hai boss.", true); last = System.currentTimeMillis(); continue
+                    }
+                }
+                if (Regex("(pehle|pichli|pehle wali|abhi se pehle).*screen|screen.*(pehle|pichli)", RegexOption.IGNORE_CASE).containsMatchIn(said)) {
+                    val snap = JarvisAccessibility.snapshot
+                    val rep = if (snap.isBlank()) "Boss, pehle wali screen ka text mere paas nahi hai."
+                        else (simpleBrain("Boss ne poocha: \"$said\". Niche us screen ka text hai jo pehle dikha tha (app: ${JarvisAccessibility.snapshotPkg}): $snap. Isi ke aadhar par chhota Hinglish jawab do, aur agar text mein jawab na ho to saaf bolo. " + JSTYLE) ?: "Boss, abhi jawab nahi ban paaya.")
+                    Memory.log("u", said); Memory.log("j", rep)
+                    speak(rep, true); last = System.currentTimeMillis(); continue
+                }
+                if (updAsk) {
+                    updAsk = false
+                    if (Regex("(?<![\\p{L}\\p{M}])(haan|han|ha|ji|yes|bilkul|kar do|install karo|lagao|हाँ|हां|हा|जी)(?![\\p{L}\\p{M}])", RegexOption.IGNORE_CASE).containsMatchIn(said)) {
+                        val rep = Updater.install(this) { s -> speak(s, true) }
+                        Memory.log("u", said); Memory.log("j", rep)
+                        speak(rep, true); last = System.currentTimeMillis(); continue
+                    }
+                    if (Regex("(?<![\\p{L}\\p{M}])(nahi|nahin|mat|rehne|नहीं|नही)(?![\\p{L}\\p{M}])", RegexOption.IGNORE_CASE).containsMatchIn(said)) {
+                        speak("Theek hai boss, update baad mein.", true); last = System.currentTimeMillis(); continue
+                    }
+                }
+                if (Regex("update (check|install|karo|kar do|lagao)|install karo|update install|naya (version|build)|naye (version|build)|github update", RegexOption.IGNORE_CASE).containsMatchIn(said)) {
+                    val inst = Regex("install karo|update install|update karo|update kar do|update lagao", RegexOption.IGNORE_CASE).containsMatchIn(said)
+                    val rep = if (inst) { val c = Updater.check(this); if (Updater.isNewer(this)) Updater.install(this) { s -> speak(s, true) } else c } else Updater.check(this)
+                    if (!inst && Updater.isNewer(this)) updAsk = true
+                    Memory.log("u", said); Memory.log("j", rep)
+                    speak(rep, true); last = System.currentTimeMillis(); continue
+                }
+                if (Regex("kya kya update|update kya|naye update|system check|check karo|update report", RegexOption.IGNORE_CASE).containsMatchIn(said)) {
+                    val fx = Health.fix(this)
+                    var rep = updateReport()
+                    if (fx != null) {
+                        rep += " " + fx.first
+                        try { startActivity(fx.second.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) {}
+                        Logx.add("Auto-fix: settings khuli (${fx.second.action})")
+                    }
+                    Memory.log("u", said); Memory.log("j", rep)
+                    speak(rep, true); last = System.currentTimeMillis(); continue
+                }
+                val isBrief = Regex("briefing|ब्रीफिंग|ब्रिफिंग|brief (batao|bolo|sunao|de)|aaj ka update|आज का अपडेट|update batao|अपडेट बताओ|aaj ka haal|आज का हाल", RegexOption.IGNORE_CASE).containsMatchIn(said)
+                if (!isBrief && Regex("brief|bref", RegexOption.IGNORE_CASE).containsMatchIn(said)) {
+                    speak("Boss, kya aap briefing sunna chahte ho?", true); briefAsk = true; last = System.currentTimeMillis(); continue
+                }
+                val reply = if (isBrief) doBriefing() else think(said).ifBlank { Logx.add("(ignore hua, ab jawab de raha hoon)"); forceSimple(said) }
                 Memory.log("u", said); Memory.log("j", reply)
                 speak(reply)
                 last = System.currentTimeMillis()
-                followUp = true
                 // Alexa/Siri ki tarah: ek command, ek jawab, phir wapas so jao. Sirf tab aage suno jab beech mein bola ho ya Jarvis ne sawal poocha ho.
             }
         } catch (e: Throwable) {
             Logx.add("Session error: ${e.javaClass.simpleName} ${e.message}")
         } finally {
             Logx.active = false
+            sessionEndAt = System.currentTimeMillis()
             Viz.state = if (asleep) "asleep" else "idle"
             busy = false
             // apni hi awaaz ya aakhri shabd wake word na ban jayein, isliye thoda ruk kar sunna shuru
@@ -812,6 +939,7 @@ class JarvisService : Service() {
     @Volatile private var pendingNews = ""           // naye update ki poori list, briefing ke baad ek baar
     @Volatile private var pendingBrief = ""            // briefing fetched at START, spoken after the greeting
     @Volatile private var noBarge = false   // start ki lines ke dauran "Interrupted" band
+    @Volatile private var readyFirst = false
     @Volatile private var pendingAsk = ""              // briefing ke baad: "aaj kya karna hai" wala sawal
     private val usedGreets = ArrayList<String>()
 

@@ -23,6 +23,7 @@ class WakeLoop(private val model: Model, private val road: Boolean, private val 
 
     fun stop() { run = false }
     fun shutdown() { run = false; try { th?.join(1500) } catch (e: Exception) {} }
+    fun alive(): Boolean = th?.isAlive == true
 
     private fun hit(j: String?): Boolean {
         if (j == null) return false

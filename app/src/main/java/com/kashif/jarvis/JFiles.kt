@@ -17,7 +17,7 @@ import java.io.File
  * aur 60 din baad apne aap khatam hoti hai.
  */
 object JFiles {
-    const val APP_VER = "v133"
+    const val APP_VER = "v134"
     private const val DAY = 86400000L
     private const val TRASH_DAYS = 60
     private const val WARN_FROM_DAY = 57
@@ -30,6 +30,12 @@ object JFiles {
     @Volatile private var pending: Ask? = null
 
     fun allowed(): Boolean = Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager()
+
+    /** Kya abhi koi "haan / nahi" ka sawal khula hai (tab Jarvis ka naam zaroori nahi) */
+    fun waiting(): Boolean {
+        val a = pending ?: return false
+        return System.currentTimeMillis() - a.at < ASK_TIMEOUT
+    }
 
     private fun root(): File = Environment.getExternalStorageDirectory()
     private fun base(): File = File(root(), "Documents/Jarvis")
@@ -311,14 +317,17 @@ object JFiles {
      * Sab theek ho to "sab revise ho gaya" bolo, gadbad ho to sirf wahi batao. Null = kuch nahi bolna.
      */
     @Synchronized
-    fun revision(ctx: Context): String? {
-        if (!allowed()) return null
+    /** Abhi ki jaanch: kya gadbad hai (kuch badalta nahi) */
+    fun checkText(ctx: Context): String {
+        val files = if (allowed()) problems(ctx) else listOf("files ki permission do")
+        return msgFor(files + Health.problems(ctx))
+    }
+
+    private fun msgFor(bad: List<String>): String =
+        if (bad.isEmpty()) "boss, system mein sab thik hai." else "boss, system mein ye gadbad hai: " + bad.take(3).joinToString(", ") + "."
+
+    private fun problems(ctx: Context): List<String> {
         val st = readState()
-        val last = st.optString("ver", "")
-        if (last == APP_VER) return null
-        st.put("ver", APP_VER)
-        writeState(st)
-        if (last.isEmpty()) return null   // pehli baar: sirf yaad rakho
         val bad = mutableListOf<String>()
         val h = st.optJSONArray("history") ?: JSONArray()
         for (i in 0 until h.length()) {
@@ -335,8 +344,19 @@ object JFiles {
         }
         if (!batteryOk(ctx)) bad.add("battery setting mein Jarvis ko allow karo")
         if (!notifOk(ctx)) bad.add("notification on karo")
+        return bad
+    }
+
+    fun revision(ctx: Context): String? {
+        if (!allowed()) return null
+        val st = readState()
+        val last = st.optString("ver", "")
+        if (last == APP_VER) return null
+        st.put("ver", APP_VER)
+        writeState(st)
+        if (last.isEmpty()) return null   // pehli baar: sirf yaad rakho
+        val bad = problems(ctx)
         Logx.add("Revise: ${bad.size} gadbad")
-        if (bad.isEmpty()) return "boss, sab revise ho gaya, sab thik hai."
-        return "boss, sab revise ho gaya, par gadbad hai: " + bad.take(3).joinToString(", ") + "."
+        return msgFor(bad)
     }
 }
