@@ -115,18 +115,6 @@ EMERGENCY: sirf tab sos tool use karo jab boss saaf 'SOS' ya 'help' bole. Khud s
 
     private val MODELS = listOf(MODEL, "gemini-3.6-flash")
 
-    private fun quotaInfo(text: String): String = try {
-        val d = JSONObject(text).getJSONObject("error").optJSONArray("details")
-        var id = ""; var delay = ""
-        if (d != null) for (i in 0 until d.length()) {
-            val o = d.getJSONObject(i)
-            val v = o.optJSONArray("violations")
-            if (v != null && v.length() > 0) id = v.getJSONObject(0).optString("quotaId")
-            if (o.has("retryDelay")) delay = o.optString("retryDelay")
-        }
-        "quota=$id retry=$delay"
-    } catch (e: Exception) { "" }
-
     private fun postModels(key: String, body: JSONObject): JSONObject {
         var last = ""
         for (model in MODELS) {
@@ -148,7 +136,7 @@ EMERGENCY: sirf tab sos tool use karo jab boss saaf 'SOS' ya 'help' bole. Khud s
                         return JSONObject(text)
                     }
                     last = "HTTP $code"
-                    Logx.add("$model $last ${quotaInfo(text)}")
+                    if (code != 429) Logx.add("$model $last")   // 429 ka log post() mein ek baar hota hai
                     if (code == 429) break            // is model ki limit, agle model pe jao
                     if (code != 503) throw RuntimeException(last)
                 } catch (e: RuntimeException) {
@@ -168,24 +156,37 @@ EMERGENCY: sirf tab sos tool use karo jab boss saaf 'SOS' ya 'help' bole. Khud s
     @Volatile var deadUntil = 0L
     fun isDead(): Boolean = System.currentTimeMillis() < deadUntil
 
+    /** Aaj ki tareekh Pacific time mein (yyyyMMdd). Google ki limit usi hisaab se reset hoti hai. */
+    fun today(): String = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US)
+        .apply { timeZone = java.util.TimeZone.getTimeZone("America/Los_Angeles") }.format(java.util.Date())
+
     /** Sab saved keys try karo: limit (429/503) aaye to agli key par jao. */
     private fun post(key: String, body: JSONObject): JSONObject {
         if (isDead()) throw RuntimeException("HTTP 429 (sab keys ki limit, abhi skip)")
+        val ks = Keys.order(key, "brain")
         var last = ""
-        for (k in Keys.order(key, "brain")) {
+        // Sab keys abhi thandi hain (pehle 429 aaya tha) to ye bhi limit hi hai
+        var limited = ks.isEmpty() && Keys.count() > 0
+        for (k in ks) {
             try {
                 return postModels(k, body)
             } catch (e: RuntimeException) {
                 last = e.message ?: "error"
                 if (last.contains("429") || last.contains("503")) {
                     Keys.cool(k, "brain", 60_000L)
-                    Logx.add("Key ${Keys.tag(k)} $last, agli key try")
+                    if (last.contains("429")) limited = true
                     continue
                 }
                 throw e
             }
         }
-        if (last.contains("429")) deadUntil = System.currentTimeMillis() + 180_000L
+        if (limited) {
+            // Ek hi baar log, phir 10 minute tak seedha backup. Har request par alag log nahi.
+            deadUntil = System.currentTimeMillis() + 600_000L
+            JarvisService.inst?.getSharedPreferences("jarvis", android.content.Context.MODE_PRIVATE)
+                ?.edit()?.putString("gem_limit_day", today())?.apply()
+            Logx.add("Gemini ki limit khatam (sab keys par 429). 10 minute backup chalega.")
+        }
         throw RuntimeException(if (last.isBlank()) "HTTP 429 (sab keys ki limit)" else last)
     }
 

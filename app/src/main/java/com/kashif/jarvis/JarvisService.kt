@@ -54,7 +54,8 @@ v130: Gemini awaaz na chale to phone ki awaaz nahi bolti, sirf VOICE LOG mein ja
 v131: Start ki lines (update, revise, greeting, briefing, sawal) beech mein nahi katti, poori sunai deti hain. Bolte waqt galat "Interrupted" start ki lines mein nahi aata.
 v132: 90 second chup par Jarvis chup-chaap teen baar poochhta hai, har baar naya sawal. Teeno ke baad bhi chup rahe to bolta hai ki boss itne der kuch nahi bola, isliye main band ho raha hoon, aur poori tarah band ho jata hai (START button se hi wapas).
 v133: Awaaz badalne ka hukm sirf chhote vakya par chalta hai, aur "sona" sirf poore shabd ke roop mein. "Version" shabd se awaaz nahi badalti. "Sona par jao" ko awaaz badalna nahi samjhega. Jarvis ab mood ya "din kaisa guzara" wale sawal nahi poochhta, aur sach mein na hue check ko hua nahi bolta. Files ab Documents ke seedhe andar banti hain, Jarvis ke folder mein nahi. Apni awaaz ka filter ab sirf khaas shabdon par chalta hai, taaki boss ki baat kam ignore ho. Gemini ki galti ka asli message log mein dikhta hai.
-v134: Start par briefing nahi aati, sirf "briefing" bolne par aati hai. Jagane ke liye "Jarvis" naam zaroori hai. Jagne ke baad bina naam ke baat hoti hai, aur sirf 90 second chup rehne par "chup kyun" poochta hai. Late ki baat greeting na bane to bhi boli jaati hai. Update ke baad naye changes aur system ki jaanch bolta hai, aur "update kya hua" poochne par bhi. Briefing ke liye "brief batao" bhi chalega, shaq ho to Jarvis poochega. Screen ka text sirf phone ki memory mein rehta hai, app band hone par clear ho jaata hai. Gemini ko sirf poochne par jata hai. Jarvis khud gadbad pakadta hai: wake word ruke to dobara chalu karta hai, mic ya accessibility ki kami par settings khol deta hai, aur GitHub par naya build ho to aapki haan par khud install karta hai. Start par wake ke baad pehle "haan boss, bataiye kya madad kar sakta hun", phir jaanch, phir late ki baat. START aur chup rehne par samay ya tareekh nahi bolta, English AM/PM nahi. Reminder: "kal ... yaad dilana" bolo to Jarvis reminder lagata hai aur samay par bolta hai. Spotify par gaana seedha chalane ki koshish karta hai. Time ya date poochne par seedha Hinglish mein jawab deta hai."""
+v134: Start par briefing nahi aati, sirf "briefing" bolne par aati hai. Jagane ke liye "Jarvis" naam zaroori hai. Jagne ke baad bina naam ke baat hoti hai, aur sirf 90 second chup rehne par "chup kyun" poochta hai. Late ki baat greeting na bane to bhi boli jaati hai. Update ke baad naye changes aur system ki jaanch bolta hai, aur "update kya hua" poochne par bhi. Briefing ke liye "brief batao" bhi chalega, shaq ho to Jarvis poochega. Screen ka text sirf phone ki memory mein rehta hai, app band hone par clear ho jaata hai. Gemini ko sirf poochne par jata hai. Jarvis khud gadbad pakadta hai: wake word ruke to dobara chalu karta hai, mic ya accessibility ki kami par settings khol deta hai, aur GitHub par naya build ho to aapki haan par khud install karta hai. Start par wake ke baad pehle "haan boss, bataiye kya madad kar sakta hun", phir jaanch, phir late ki baat. START aur chup rehne par samay ya tareekh nahi bolta, English AM/PM nahi. Reminder: "kal ... yaad dilana" bolo to Jarvis reminder lagata hai aur samay par bolta hai. Spotify par gaana seedha chalane ki koshish karta hai. Time ya date poochne par seedha Hinglish mein jawab deta hai.
+v135: Naye version par start par update list ab bolti hai (pehle version same tha, isliye list nahi aati thi). Time aur date Hinglish mein, jaise raat ke 11 baj rahe hain, aaj 26 December 2026 hai, English AM ya PM nahi. Reminder: kal subah 9 baje ticket yaad dilana bolo, samay par yaad dilayega. Spotify par gaana seedha chalane ki koshish karta hai, iske liye Notification access ON honi chahiye. Start par ab wake reply, jaanch, late ki baat (agar late ho) aur aaj kya karna hai ka sawal bolta hai, AI wali extra greeting nahi. Gemini ki limit khatam hone par ek hi baar log aata hai, 10 minute backup chalta hai, aur jaanch mein reset ka time bolta hai."""
 
 class JarvisService : Service() {
     private val main = Handler(Looper.getMainLooper())
@@ -268,14 +269,15 @@ class JarvisService : Service() {
             lateBy % 60 == 0 -> "${lateBy / 60} ghante"
             else -> "${lateBy / 60} ghante ${lateBy % 60} minute"
         }
-        val lateLine = if (late) "Aaj pichle din se $lateText late start hua hai. Ye baat ek chhote sawal ki tarah poochho (kyun late hue), har baar naye shabdon mein, aur ginti digits mein likho: $lateText. " else ""
+        val lateLine = if (late) "Aaj pichle din se $lateText late start hua hai. Ye baat ek chhote sawal ki tarah poochho (kyun late hue), har baar naye shabdon mein, greeting ya 'main hazir hoon' jaisa vakya bilkul mat bolo, aur ginti digits mein likho: $lateText. " else ""
         val prompt = "boss ne abhi Jarvis app start kiya hai. Abhi ${timeWord(hour)} hai. Samay, tareekh, din ka naam, AM ya PM kuch mat likho. $gapText " + how + lateLine +
             "Mausam, thand, garmi, hawa, notification, message ya khabar ka zikr bilkul mat karo, ye tumhe abhi pata nahi. " +
             "Pichle vakyon jaisa mat likho: ${hist.joinToString(" | ")}. " + JSTYLE +
             (if (late) "" else "Koi sawal mat poochho. ") +
             "Tum ${if (male) "male" else "female"} awaaz mein ho. 1-2 chhote Hinglish vakya, bilkul naye shabdon mein (har baar alag), emoji ya quotes nahi, [IGNORE] kabhi nahi. Saaf aur sahi grammar wala Hinglish likho, ajeeb ya adhoora vakya mat banao. Abhi ${timeWord(hour)} hai: raat ho to good morning mat bolna. " +
             Memory.context()
-        var t = cutAtSentence((simpleBrain(prompt) ?: "").trim().replace("\n", " "), 800)
+        // Late na ho to START par koi AI greeting nahi: sirf jaanch, phir "aaj kya karna hai" wala sawal
+        var t = if (!late) "" else cutAtSentence((simpleBrain(prompt) ?: "").trim().replace("\n", " "), 800)
         if (t.isBlank() || t.contains("[IGNORE]")) t = ""
         // Late hai to late ki baat zaroor boli jaye, bhale hi greeting AI se na bani ho ya late ka zikr na ho
         if (late && !t.lowercase().contains("late")) t = (if (t.isBlank()) "" else "$t ") + lateSentence(lateText)
@@ -290,7 +292,7 @@ class JarvisService : Service() {
         p.edit().putString("seen_ver", JFiles.APP_VER).apply()
         readyFirst = !quick
         welcomeText = t
-        Memory.log("j", t)
+        if (t.isNotBlank()) Memory.log("j", t)
         pendingBrief = ""
         pendingAsk = ""
         // Briefing START par nahi aati: sirf tab banegi jab boss "briefing" bolenge
@@ -350,7 +352,7 @@ class JarvisService : Service() {
     private fun askToday(p: android.content.SharedPreferences, male: Boolean): String {
         val hist = (p.getString("ask_hist", "") ?: "").split("|||").filter { it.isNotBlank() }.takeLast(6)
         val prompt = "boss ne abhi Jarvis start kiya hai, aur ab ek chhota sawal poochna hai ki aaj kya karna hai. " +
-            "Sawal har baar naye shabdon mein ho, baat wahi rahe: aaj ka plan kya hai, aaj kya kaam hai, kis se shuru karoge, koi kaam hai kya. " +
+            "Sawal har baar naye shabdon mein ho, baat wahi rahe: aaj ka plan kya hai, aaj kya kaam hai, kis se shuru karoge, koi kaam hai kya. Madad karne ki pesh-kash (jaise 'main madad karun') bilkul mat karo, bas poocho. " +
             "Tum ${if (male) "male" else "female"} awaaz mein ho. Sirf ek chhota, poora, sahi grammar wala Hinglish sawal, emoji ya quotes nahi, [IGNORE] kabhi nahi. " +
             "In pichle sawalon jaisa mat poochho: ${hist.joinToString(" | ")}. " + JSTYLE
         val t = cutAtSentence((simpleBrain(prompt) ?: "").trim().replace("\n", " "), 300)

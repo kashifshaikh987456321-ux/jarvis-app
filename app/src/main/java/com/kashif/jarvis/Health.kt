@@ -23,7 +23,7 @@ object Health {
         if (!accessibilityOn(ctx)) bad.add("Accessibility on karo")
         if (!online(ctx)) bad.add("internet nahi hai")
         if (Keys.count() == 0) bad.add("Gemini key Settings mein daalo")
-        else if (Gemini.isDead()) bad.add("Gemini ki limit khatam, backup chal raha hai")
+        else if (Gemini.isDead() || limitedToday(ctx)) bad.add("Gemini ki aaj ki limit khatam, ${resetText()} mein reset hogi, tab tak backup chalega")
         return bad
     }
 
@@ -33,6 +33,16 @@ object Health {
         if (!micOk(ctx)) return "Maine Jarvis ki app settings khol di hain boss, Microphone ko allow karein." to
             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}"))
         return null
+    }
+
+    /** Aaj Gemini ki limit khatam hui thi ya nahi (app restart ke baad bhi yaad rehta hai). */
+    private fun limitedToday(ctx: Context): Boolean =
+        ctx.getSharedPreferences("jarvis", Context.MODE_PRIVATE).getString("gem_limit_day", "") == Gemini.today()
+
+    /** Google ki daily limit Pacific midnight par reset hoti hai, uska time digits mein. */
+    private fun resetText(): String {
+        val m = (Keys.msToPtMidnight() / 60000L).coerceAtLeast(0L)
+        return "${m / 60} ghante ${m % 60} minute"
     }
 
     private fun micOk(ctx: Context): Boolean =
