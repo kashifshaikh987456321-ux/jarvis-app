@@ -30,9 +30,9 @@ import java.util.concurrent.TimeUnit
 
 // Naya update aaye to Jarvis start par ek baar ye bolega. Har update par version aur text badlo.
 private const val WHATS_NEW_VER = "v129"
-private const val WHATS_NEW = "Naye update v129 mein, aur v128 ke saath: Ab Jarvis aapki files sambhalta hai. Bolo jarvis naam ki file bana, ya koi bhi naam. File bana sakta hai, likh sakta hai, copy, move aur list kar sakta hai. Overwrite, bahar move, delete aur Trash khali karna, sab pehle aapse haan ya nahi poochh kar hote hain. Delete hui file Documents Jarvis Trash mein jaati hai, 60 din baad apne aap khali ho jaati hai, aur 57 din par notification aata hai. Files Documents mein Jarvis folder mein rehti hain, reinstall ya update ke baad bhi wapas milti hain, bas All files access allow rakhna. Update ke baad Jarvis pichle kaam ka record dekh kar batata hai ki sab revise ho gaya ya kya gadbad hai. Ab samay 12 ghante ke format mein digits mein milega, jaise 7:29 PM, aur tareekh jaise 13 December 2026. Greeting aur briefing mein mausam ya notification ki bina data ke baat nahi hogi. Galat tareekh wali line hata di gayi hai. Start par ab ye order hai: naya update, revise check, greeting, agar aap pichle din ke start se der se aaye ho to kitne minute late, phir briefing, phir batao boss, aaj kya karna hai. Agar 3 minute ke andar dobara start kiya ho to briefing aur sawal nahi hote."
+private const val WHATS_NEW = "Naye update v129 mein, aur v128 ke saath: Ab Jarvis aapki files sambhalta hai. Bolo jarvis naam ki file bana, ya koi bhi naam. File bana sakta hai, likh sakta hai, copy, move aur list kar sakta hai. Overwrite, bahar move, delete aur Trash khali karna, sab pehle aapse haan ya nahi poochh kar hote hain. Delete hui file Documents Jarvis Trash mein jaati hai, 60 din baad apne aap khali ho jaati hai, aur 57 din par notification aata hai. Files Documents mein Jarvis folder mein rehti hain, reinstall ya update ke baad bhi wapas milti hain, bas All files access allow rakhna. Update ke baad Jarvis pichle kaam ka record dekh kar batata hai ki sab revise ho gaya ya kya gadbad hai. Ab samay Hinglish mein digits mein milega, jaise raat ke 7:29 baj rahe hain, aur tareekh jaise 13 December 2026. Greeting aur briefing mein mausam ya notification ki bina data ke baat nahi hogi. Galat tareekh wali line hata di gayi hai. Start par ab ye order hai: naya update, revise check, greeting, agar aap pichle din ke start se der se aaye ho to kitne minute late, phir briefing, phir batao boss, aaj kya karna hai. Agar 3 minute ke andar dobara start kiya ho to briefing aur sawal nahi hote."
 
-private val JSTYLE = "BOLNE KA ANDAAZ: user ko boss ya sir bolo; naam kabhi nahi, sirf boss ya sir. Har vakya poora aur sahi Hinglish mein ho: sahi kriya (hai, ho, rahe ho, gaye ho, rahega), sahi sawal (kya, kaise, kya aap, sab theek hai na), koi shabd-ka-shabd anuvaad nahi, koi tuta-phuta vakya nahi. Har baar naye shabd aur naya andaaz, pichle jawab copy mat karo. Boss ke din, mood, neend ya khane ke baare mein sawal mat poochho. Aam Hinglish bolo (theek hai, chalo, batao, kya hua); manzoor, sukoon, guzara, mutabiq jaise bhaari shabd mat bolo. Samay, tareekh aur ginti hamesha digits mein likho: samay 12 ghante wale format mein (jaise 7:29 PM), tareekh jaise 13 December 2026, ginti jaise 2 baatein. Samay ya tareekh Hindi shabdon mein kabhi mat likho (jaise saadhe nau baje galat hai). Samay sirf wahi likho jo diya gaya ho, khud hisaab mat lagao. Har shabd poora aur sahi likho, koi shabd beech mein mat kaato."
+private val JSTYLE = "BOLNE KA ANDAAZ: user ko boss ya sir bolo; naam kabhi nahi, sirf boss ya sir. Har vakya poora aur sahi Hinglish mein ho: sahi kriya (hai, ho, rahe ho, gaye ho, rahega), sahi sawal (kya, kaise, kya aap, sab theek hai na), koi shabd-ka-shabd anuvaad nahi, koi tuta-phuta vakya nahi. Har baar naye shabd aur naya andaaz, pichle jawab copy mat karo. Boss ke din, mood, neend ya khane ke baare mein sawal mat poochho. Aam Hinglish bolo (theek hai, chalo, batao, kya hua); manzoor, sukoon, guzara, mutabiq jaise bhaari shabd mat bolo. Samay, tareekh aur ginti hamesha digits mein likho: samay Hinglish mein (jaise raat ke 7:29 baj rahe hain), AM ya PM English mein kabhi nahi, tareekh jaise 13 December 2026, ginti jaise 2 baatein. Samay ya tareekh Hindi shabdon mein kabhi mat likho (jaise saadhe nau baje galat hai). Samay sirf wahi likho jo diya gaya ho, khud hisaab mat lagao. Har shabd poora aur sahi likho, koi shabd beech mein mat kaato."
 
 // Pichli baat yaad dilane ka niyam: khud poochho, boss ko samjhana na pade
 private val RECALL_RULE = """YAADDASHT KA NIYAM: boss jab pichli baat, 'wo wali baat', 'jo maine kaha tha', 'kal', 'pehle', 'mahine pehle', 'kuch minute pehle' ka zikr kare, ya uski baat tumhe adhoori lage, to pehle upar wali baat-cheet (history) dekho, zaroorat ho to search_memory tool se dhundo. Phir khud poocho: 'kya aap ye baat kar rahe ho: <ek chhoti line mein wo baat>?' Andaza mat lagao. Jo na mile to seedha bolo ki yaad nahi aa raha. boss ko pichli baat khud yaad dilane ko mat kaho."""
@@ -49,12 +49,12 @@ v116: Awaaz sirf do (Sona female, Jarvis male). Badlav ke liye poora vakya: "Son
 v117: Memory ab poori save hoti hai (koi character limit nahi), aur search puri history mein hota hai. Pehli baar All files access allow karo, to uninstall ya reinstall par memory aur awaaz wapas aati hai. Kuch bhi apne aap delete nahi hota, sirf aapke button ya bolne par. Snapshot har din facts, skills, diary ka Documents/JarvisMemory/snapshots mein banta hai. Briefing ek din mein ek baar. Key limit par bhi pichli baat history se chalti hai. Sirf meri awaaz setting save rehti hai, aur awaaz dheere-dheere badalne par bhi pehchanta hai. Jawab 3.5 second chup rehne par, poori baat sun kar. File ka naam pehle se ho to naya naam (_2) banta hai, purani file nahi badalti.
 v127: Jarvis ki awaaz (male) phone ki awaaz par bhi bhari aur dheemi hai, English UK awaaz se. Sona par Hindi awaaz.
 v128: File manager. Jarvis file bana, likh, copy, move, list kar sakta hai, kisi bhi naam se. Overwrite, bahar move, delete aur Trash khali karne se pehle haan ya nahi poochhta hai. Delete file Documents/Jarvis/Trash mein jaati hai, 60 din baad apne aap khali. 57 din par notification. Update ke baad revise check.
-v129: Samay 12 ghante ke digits mein (jaise 7:29 PM), tareekh digits mein (jaise 13 December 2026). Galat "kal" wali tareekh hata di. Greeting aur briefing mein bina data ke mausam ya notification nahi. Start par order: naya update, revise check, greeting (late ho to pichle din ke start se kitne minute late, digits mein, sawal ke saath), briefing, phir batao boss, aaj kya karna hai. Agar 3 minute ke andar dobara start kiya ho to briefing aur sawal nahi.
+v129: Samay digits mein Hinglish mein (jaise raat ke 7:29 baj rahe hain), tareekh digits mein (jaise 13 December 2026). Galat "kal" wali tareekh hata di. Greeting aur briefing mein bina data ke mausam ya notification nahi. Start par order: naya update, revise check, greeting (late ho to pichle din ke start se kitne minute late, digits mein, sawal ke saath), briefing, phir batao boss, aaj kya karna hai. Agar 3 minute ke andar dobara start kiya ho to briefing aur sawal nahi.
 v130: Gemini awaaz na chale to phone ki awaaz nahi bolti, sirf VOICE LOG mein jawab dikhta hai. Ek hi awaaz rahti hai. Gemini awaaz ka wait 30 second, timeout par do keys tak try.
 v131: Start ki lines (update, revise, greeting, briefing, sawal) beech mein nahi katti, poori sunai deti hain. Bolte waqt galat "Interrupted" start ki lines mein nahi aata.
 v132: 90 second chup par Jarvis chup-chaap teen baar poochhta hai, har baar naya sawal. Teeno ke baad bhi chup rahe to bolta hai ki boss itne der kuch nahi bola, isliye main band ho raha hoon, aur poori tarah band ho jata hai (START button se hi wapas).
 v133: Awaaz badalne ka hukm sirf chhote vakya par chalta hai, aur "sona" sirf poore shabd ke roop mein. "Version" shabd se awaaz nahi badalti. "Sona par jao" ko awaaz badalna nahi samjhega. Jarvis ab mood ya "din kaisa guzara" wale sawal nahi poochhta, aur sach mein na hue check ko hua nahi bolta. Files ab Documents ke seedhe andar banti hain, Jarvis ke folder mein nahi. Apni awaaz ka filter ab sirf khaas shabdon par chalta hai, taaki boss ki baat kam ignore ho. Gemini ki galti ka asli message log mein dikhta hai.
-v134: Start par briefing nahi aati, sirf "briefing" bolne par aati hai. Jagane ke liye "Jarvis" naam zaroori hai. Jagne ke baad bina naam ke baat hoti hai, aur sirf 90 second chup rehne par "chup kyun" poochta hai. Late ki baat greeting na bane to bhi boli jaati hai. Update ke baad naye changes aur system ki jaanch bolta hai, aur "update kya hua" poochne par bhi. Briefing ke liye "brief batao" bhi chalega, shaq ho to Jarvis poochega. Screen ka text sirf phone ki memory mein rehta hai, app band hone par clear ho jaata hai. Gemini ko sirf poochne par jata hai. Jarvis khud gadbad pakadta hai: wake word ruke to dobara chalu karta hai, mic ya accessibility ki kami par settings khol deta hai, aur GitHub par naya build ho to aapki haan par khud install karta hai."""
+v134: Start par briefing nahi aati, sirf "briefing" bolne par aati hai. Jagane ke liye "Jarvis" naam zaroori hai. Jagne ke baad bina naam ke baat hoti hai, aur sirf 90 second chup rehne par "chup kyun" poochta hai. Late ki baat greeting na bane to bhi boli jaati hai. Update ke baad naye changes aur system ki jaanch bolta hai, aur "update kya hua" poochne par bhi. Briefing ke liye "brief batao" bhi chalega, shaq ho to Jarvis poochega. Screen ka text sirf phone ki memory mein rehta hai, app band hone par clear ho jaata hai. Gemini ko sirf poochne par jata hai. Jarvis khud gadbad pakadta hai: wake word ruke to dobara chalu karta hai, mic ya accessibility ki kami par settings khol deta hai, aur GitHub par naya build ho to aapki haan par khud install karta hai. Start par wake ke baad pehle "haan boss, bataiye kya madad kar sakta hun", phir jaanch, phir late ki baat. START aur chup rehne par samay ya tareekh nahi bolta, English AM/PM nahi. Reminder: "kal ... yaad dilana" bolo to Jarvis reminder lagata hai aur samay par bolta hai. Spotify par gaana seedha chalane ki koshish karta hai. Time ya date poochne par seedha Hinglish mein jawab deta hai."""
 
 class JarvisService : Service() {
     private val main = Handler(Looper.getMainLooper())
@@ -187,7 +187,7 @@ class JarvisService : Service() {
                     }
                 }
                 else main.post { startWake() }
-                prefetchGreeting() },
+                },
             { e: java.io.IOException -> Logx.add("Model error: ${e.message}") })
         return START_STICKY
     }
@@ -268,8 +268,8 @@ class JarvisService : Service() {
             lateBy % 60 == 0 -> "${lateBy / 60} ghante"
             else -> "${lateBy / 60} ghante ${lateBy % 60} minute"
         }
-        val lateLine = if (late) "Aaj ${clock12(nowMin)} par start hua, pichle din pehli baar ${clock12(prevMin)} par hua tha, yaani $lateText late. Ye baat ek chhote sawal ki tarah poochho (kyun late hue), har baar naye shabdon mein, aur ginti digits mein likho: $lateText. " else ""
-        val prompt = "boss ne abhi Jarvis app start kiya hai. Abhi ${timeWord(hour)} hai, abhi ka samay ${Memory.nowClock()}, aaj ${Memory.nowWeekday()}, ${Memory.nowDate()}. Samay aur tareekh sirf yahi likho. $gapText " + how + lateLine +
+        val lateLine = if (late) "Aaj pichle din se $lateText late start hua hai. Ye baat ek chhote sawal ki tarah poochho (kyun late hue), har baar naye shabdon mein, aur ginti digits mein likho: $lateText. " else ""
+        val prompt = "boss ne abhi Jarvis app start kiya hai. Abhi ${timeWord(hour)} hai. Samay, tareekh, din ka naam, AM ya PM kuch mat likho. $gapText " + how + lateLine +
             "Mausam, thand, garmi, hawa, notification, message ya khabar ka zikr bilkul mat karo, ye tumhe abhi pata nahi. " +
             "Pichle vakyon jaisa mat likho: ${hist.joinToString(" | ")}. " + JSTYLE +
             (if (late) "" else "Koi sawal mat poochho. ") +
@@ -447,10 +447,10 @@ class JarvisService : Service() {
         var t = ""
         if (key.isNotBlank()) try {
             val prompt = "boss ne Jarvis ko bulaya tha par ab ${idleLines.size + 1}-wi baar lagbhag 90 second se kuch nahi bola. " +
-                "Abhi ${timeWord(hour)} hai, abhi ka samay ${Memory.nowClock()}. Samay ka zikr karo to sirf yahi samay use karo, dusra samay mat bolo. " +
+                "Samay, tareekh, ghanta ya AM/PM ka zikr bilkul mat karo. " +
                 "Ek dost ki tarah apni taraf se chhota sa poochho: pyaar se poochho ki chup kyun ho, ya kya hua, ya koi halka mazaak. Har baar naye shabdon mein. " +
                 "Tum ${if (male) "male" else "female"} awaaz mein ho. 1-2 chhote, poore aur sahi grammar wale Hinglish vakya, emoji ya quotes nahi, [IGNORE] kabhi nahi. " +
-                "Samay, tareekh aur ginti digits mein likho (jaise 7:29 PM, 2 baatein), Hindi shabdon mein nahi. Har shabd poora aur sahi likho. " +
+                "Ginti digits mein likho. Har shabd poora aur sahi likho. " +
                 "In jaisa mat bolo: ${idleLines.joinToString(" | ")}. " + Memory.context()
             t = cutAtSentence((simpleBrain(prompt) ?: "").trim().replace("\n", " "), 800)
         } catch (e: Exception) {}
@@ -496,14 +496,13 @@ class JarvisService : Service() {
                 // Files ka purana record: sirf update ke baad revise check; Trash ki 60 din wali safai bina bole
                 JFiles.sweep(this)
                 val rv = JFiles.revision(this)
-                if (rv != null && rv.isNotBlank()) speak(rv, true)
+                if (rv != null && rv.isNotBlank()) speak(rv, true) else speak(JFiles.checkText(this), true)
                 if (g.isNotBlank()) speak(g, true)
                 val b = pendingBrief; pendingBrief = ""
                 if (b.isNotBlank()) speak(b, true)
                 val ask = pendingAsk; pendingAsk = ""
                 if (ask.isNotBlank()) speak(ask, true)
             } finally { noBarge = false }
-            prefetchGreeting()
             var idleCount = 0
             var briefAsk = false   // "briefing sunna chahte ho?" poocha hai, jawab ka intezaar
             var updAsk = false     // "naya build install karun?" poocha hai, haan/nahi ka intezaar
@@ -515,6 +514,7 @@ class JarvisService : Service() {
                     idleCount++; idleChat(); last = System.currentTimeMillis()
                 }
                 val t0 = System.currentTimeMillis()
+                if (pendingRemind.isNotEmpty()) { val r = pendingRemind.removeAt(0); speak("Boss, yaad dilane ka waqt ho gaya hai: $r", true); last = System.currentTimeMillis(); continue }
                 val said = listenOnce()      // conversation stays open until you say stop/bye or are silent for 90 s
                 if (said == null) { if (System.currentTimeMillis() - t0 < 600) try { Thread.sleep(600) } catch (e: Exception) {}; continue }
                 // Jagane wala jumla ("Jarvis uth jao") ka bacha hissa command nahi hai: is par kuch mat bolo
@@ -551,6 +551,11 @@ class JarvisService : Service() {
                     val snap = JarvisAccessibility.snapshot
                     val rep = if (snap.isBlank()) "Boss, pehle wali screen ka text mere paas nahi hai."
                         else (simpleBrain("Boss ne poocha: \"$said\". Niche us screen ka text hai jo pehle dikha tha (app: ${JarvisAccessibility.snapshotPkg}): $snap. Isi ke aadhar par chhota Hinglish jawab do, aur agar text mein jawab na ho to saaf bolo. " + JSTYLE) ?: "Boss, abhi jawab nahi ban paaya.")
+                    Memory.log("u", said); Memory.log("j", rep)
+                    speak(rep, true); last = System.currentTimeMillis(); continue
+                }
+                if (Regex("kitne\\s*baj|\\bkya\\s*time|\\btime\\s*kya|\\bsamay\\s*kya|\\babhi\\s*kitne|\\baaj\\s*ki\\s*tareekh|\\btareekh\\s*kya|\\bdate\\s*kya|\\bkya\\s*tareekh|\\bwhat\\s*time|\\bwhat\\s*date", RegexOption.IGNORE_CASE).containsMatchIn(said)) {
+                    val rep = Memory.nowSpoken()
                     Memory.log("u", said); Memory.log("j", rep)
                     speak(rep, true); last = System.currentTimeMillis(); continue
                 }
@@ -877,6 +882,17 @@ class JarvisService : Service() {
     }
 
     // ---- helpers used by Tools ----
+    /** Reminder ka samay: Jarvis chal raha ho to bolo. Session beech mein ho to agle mauke par bolega. */
+    fun reminderSpeak(text: String) {
+        if (!running) return
+        if (busy) { pendingRemind.add(text); return }
+        busy = true
+        worker.execute {
+            try { speak("Boss, yaad dilane ka waqt ho gaya hai: $text", true) }
+            finally { busy = false }
+        }
+    }
+
     fun launch(i: Intent) {
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         (JarvisAccessibility.instance ?: this).startActivity(i)
@@ -927,11 +943,9 @@ class JarvisService : Service() {
     }
 
     private val greetings = listOf(
-        "Haan bolo, kya kaam hai?", "Ji, boliye.", "Haan boss, bolo.", "Bolo bolo, kya karna hai?",
-        "Haazir hoon, bolo.", "Haan, kya madad chahiye?", "Aap bolo, main yahin hoon.", "Boliye boss, kya kaam hai?",
-        "Ji hukm karo.", "Haan haan, bolo.", "Kya baat hai, bolo.", "Bataiye, kya karna hai?",
-        "Haan, kaho.", "Jee boss, bolo.", "Kya chahiye aapko?", "Bol do, kya kaam hai?",
-        "Haan, sunta hoon... matlab, bolo!", "Ji bolo, kya seva karu?", "Haan, kya plan hai?", "Bolo, kya help chahiye?"
+        "Haan boss, bataiye kya madad kar sakta hun aapki?", "Ji boss, bataiye, kya madad kar sakta hun?",
+        "Haan boss, kya madad kar sakta hun aapki?", "Ji boss, boliye, kya madad kar sakta hun aapki?",
+        "Haan boss, bataiye kya madad kar sakta hun?", "Ji boss, bataiye kya madad kar sakta hun aapki?"
     )
     private var lastGreet = -1
     @Volatile private var nextGreet: String? = null
@@ -940,6 +954,7 @@ class JarvisService : Service() {
     @Volatile private var pendingBrief = ""            // briefing fetched at START, spoken after the greeting
     @Volatile private var noBarge = false   // start ki lines ke dauran "Interrupted" band
     @Volatile private var readyFirst = false
+    private val pendingRemind = java.util.concurrent.CopyOnWriteArrayList<String>()
     @Volatile private var pendingAsk = ""              // briefing ke baad: "aaj kya karna hai" wala sawal
     private val usedGreets = ArrayList<String>()
 
@@ -969,11 +984,7 @@ class JarvisService : Service() {
         lastGreet = i
         val h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
         val g = greetings[i]
-        return if (kotlin.random.Random.nextInt(6) == 0) when {
-            h in 5..11 -> "Good morning boss! Bolo, kya kaam hai?"
-            h in 22..23 || h in 0..3 -> "Itni raat ko? Haan bolo, kya kaam hai?"
-            else -> g
-        } else g
+        return g
     }
 
     /** (ab use nahi) chhoti beep (bolne ke bajay): jaldi aur quota nahi lagta */

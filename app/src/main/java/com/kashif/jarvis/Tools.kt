@@ -41,9 +41,12 @@ object Tools {
         .put(fn("send_sms", "SMS bhejo.", mapOf("who" to "Contact ka naam ya number", "message" to "Message ka text"), listOf("who", "message")))
         .put(fn("send_whatsapp", "WhatsApp message bhejo (khud Send dabata hai).", mapOf("who" to "Contact ka naam ya number", "message" to "Message ka text"), listOf("who", "message")))
         .put(fn("set_alarm", "Alarm lagao.", mapOf("hour" to "24 ghante ka hour", "minute" to "minute", "label" to "alarm ka naam"), listOf("hour", "minute")))
+        .put(fn("set_reminder", "Kisi samay par yaad dilane ke liye reminder lagao. Jab boss kahe 'kal ... yaad dilana' ya '15 ko ... yaad dilana', tab ye tool zaroor chalao. Samay YYYY-MM-DDTHH:mm (24 ghante, phone ka local time) mein do, aaj ki tareekh context se nikalo. Samay na mile to pehle boss se poochho.", mapOf("text" to "Kya yaad dilana hai, chhote shabdon mein", "when" to "Kab, format YYYY-MM-DDTHH:mm"), listOf("text", "when")))
+        .put(fn("list_reminders", "Saare set reminders batao.", mapOf(), listOf()))
+        .put(fn("cancel_reminder", "Reminder hatao, jiska keyword boss ne bataya ho.", mapOf("text" to "Reminder ka keyword"), listOf("text")))
         .put(fn("get_weather", "Mausam batao. city khali chhodo to user ki current location ka.", mapOf("city" to "Sheher ka naam (optional)"), emptyList()))
         .put(fn("read_notifications", "Phone ke haal ke notifications / messages padho.", emptyMap(), emptyList()))
-        .put(fn("get_datetime", "Abhi ki tareekh aur samay batao.", emptyMap(), emptyList()))
+        .put(fn("get_datetime", "Abhi ka samay aur tareekh batao. Jo ye tool de wahi Hinglish mein bolo, AM ya PM English mein mat bolo.", emptyMap(), emptyList()))
         .put(fn("remember", "Kashif ke baare mein koi pakki, kaam ki baat hamesha ke liye yaad rakho (naam, pasand, rishte, routine, plan). Jab wo kuch aisa bataye ya bole 'yaad rakhna' to bulao.", mapOf("fact" to "Ek chhota saaf vakya, jaise 'Kashif ko chai pasand hai'"), listOf("fact")))
         .put(fn("forget", "Koi yaad ki hui baat bhula do (jab user bhulane ko kahe).", mapOf("topic" to "Us baat ka keyword"), listOf("topic")))
         .put(fn("search_memory", "Puri purani baat-cheet mein dhundo (kuch minute pehle, kal, mahine ya saal pehle bhi). Keyword do (kai shabd bhi chalenge); date (YYYY-MM-DD) optional hai, date do to sirf us din ki baatein. Nahi mila to alag shabdon se dobara dhundo.", mapOf("date" to "YYYY-MM-DD (optional)", "query" to "keyword (optional)"), emptyList()))
@@ -139,7 +142,7 @@ object Tools {
                 if (jpg == null || jpg.isEmpty()) "Camera se photo nahi mil payi (permission ya camera busy). User ko batao."
                 else Gemini.vision(key, jpg, a.optString("question")).ifBlank { "Photo se kuch samajh nahi aaya." }
             }
-            "get_datetime" -> SimpleDateFormat("EEEE, d MMMM yyyy, h:mm a", Locale.ENGLISH).format(Date())
+            "get_datetime" -> Memory.nowSpoken()
             "get_weather" -> weather(a.optString("city"), s)
             "read_notifications" -> JarvisNotifications.text()
             "open_app" -> openApp(a.optString("app"), s)
@@ -156,6 +159,9 @@ object Tools {
                 "SMS bhej diya (delivery guarantee nahi)"
             }
             "send_whatsapp" -> whatsapp(a.optString("who"), a.optString("message"), s)
+            "set_reminder" -> Reminders.add(s, a.optString("text"), a.optString("when"))
+            "list_reminders" -> Reminders.listText(s)
+            "cancel_reminder" -> Reminders.cancel(s, a.optString("text"))
             "set_alarm" -> {
                 val i = Intent(AlarmClock.ACTION_SET_ALARM)
                     .putExtra(AlarmClock.EXTRA_HOUR, a.optInt("hour"))
@@ -320,10 +326,39 @@ object Tools {
         return "Ho gaya: $act"
     }
 
+    /** Spotify ko media session se seedha "ye gaana chalao" bolta hai (Google Assistant wala tarika). Notification access chahiye. */
+    private fun spotifyPlay(s: JarvisService, query: String): Boolean {
+        return try {
+            val on = android.provider.Settings.Secure.getString(s.contentResolver, "enabled_notification_listeners") ?: ""
+            if (!on.contains(s.packageName)) return false
+            val msm = s.getSystemService(android.media.session.MediaSessionManager::class.java)
+            val comp = android.content.ComponentName(s, JarvisNotifications::class.java)
+            fun find(): android.media.session.MediaController? =
+                msm.getActiveSessions(comp).firstOrNull { it.packageName == "com.spotify.music" }
+            var c = find()
+            if (c == null) {
+                // Spotify abhi chalu nahi: pehle khol do, phir session ka intezaar (zyada se zyada 6 second)
+                s.launch(Intent(Intent.ACTION_MAIN).setPackage("com.spotify.music").addCategory(Intent.CATEGORY_LAUNCHER))
+                for (k in 0 until 12) {
+                    Thread.sleep(500)
+                    c = find()
+                    if (c != null) break
+                }
+            }
+            val tc = c?.transportControls ?: return false
+            tc.playFromSearch(query, null)
+            true
+        } catch (e: Exception) {
+            Logx.add("Spotify play fail: ${e.javaClass.simpleName}")
+            false
+        }
+    }
+
     private fun playMusic(app: String, query: String, s: JarvisService): String {
         val a = app.lowercase(); val q = Uri.encode(query)
         try {
             if (a.contains("spot")) {
+                if (spotifyPlay(s, query)) return "Spotify par '$query' chala diya. Agar na bajey to boss ko batao."
                 JarvisAccessibility.armPlay("com.spotify.music")
                 s.launch(Intent(Intent.ACTION_VIEW, Uri.parse("spotify:search:$q")).setPackage("com.spotify.music"))
                 return "Spotify par '$query' ka search khol diya aur play dabane ki koshish ki. Agar na bajey to user ko batao ki Accessibility on hai ya nahi, aur Spotify mein login check kare"

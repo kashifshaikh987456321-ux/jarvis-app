@@ -391,14 +391,16 @@ object Memory {
     // Tareekh aur samay ka pakka text (AI ko yahi diya jaata hai, wo khud hisaab na lagaye): 13 December 2026, Sunday, 7:29 PM
     fun nowDate(): String = SimpleDateFormat("d MMMM yyyy", Locale.ENGLISH).format(Date())
     fun nowWeekday(): String = SimpleDateFormat("EEEE", Locale.ENGLISH).format(Date())
-    fun nowClock(): String = SimpleDateFormat("h:mm a", Locale.ENGLISH).format(Date())
+    fun nowClock(): String = SimpleDateFormat("h:mm", Locale.ENGLISH).format(Date())
+    /** Seedha Hinglish jawab: "raat ke 11:02 baj rahe hain, aaj 25 December 2026 hai" (AM/PM nahi) */
+    fun nowSpoken(): String = "${timeWord()} ke ${nowClock()} baj rahe hain, aaj ${nowDate()} hai"
 
     // ---------- context for Gemini ----------
     fun context(): String {
         val all = facts()
         val fx = all.takeLast(300)
         val more = if (all.size > fx.size) "\n(Ye sirf latest ${fx.size} baatein hain. Purani baat ke liye search_facts tool se dhoondho.)" else ""
-        return "\n\nAaj ki tareekh: ${nowWeekday()}, ${nowDate()}. Abhi ka samay: ${nowClock()}, yaani ${timeWord()}. Sirf yahi tareekh aur samay sahi hain, kal ya pichli tareekh khud mat banao. Samay aur tareekh digits mein bolo (jaise 7:29 PM, 13 December 2026).\n" +
+        return "\n\nAaj ki tareekh: ${nowWeekday()}, ${nowDate()}. Abhi ka samay: ${nowClock()}, yaani ${timeWord()}. Sirf yahi tareekh aur samay sahi hain, kal ya pichli tareekh khud mat banao. Samay digits mein aur Hinglish mein bolo (jaise raat ke 7:29 baj rahe hain), tareekh jaise 13 December 2026. AM ya PM English mein kabhi mat bolo.\n" +
             "TUMHARI PERMANENT MEMORY (Kashif ke baare mein jo pata hai):\n" +
             (if (fx.isEmpty()) "(abhi kuch nahi)" else fx.joinToString("\n") { "- $it" }) + more +
             "\n\nSEEKHI HUI SKILLS (request in se match kare to inka tareeka follow karo, tools use karke):\n" + skillsForPrompt()
